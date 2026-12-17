@@ -22,6 +22,6 @@ class Prefs(ctx: Context) {
 
     /** "sharp" | "smooth" | "fast" | "saver" */
     var preset: String
-        get() = sp.getString("preset", "fast")!!
+        get() = sp.getString("preset", "sharp")!!
         set(v) = sp.edit().putString("preset", v).apply()
 }

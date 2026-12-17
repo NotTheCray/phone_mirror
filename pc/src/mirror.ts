@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
+import { getCurrentWindow, LogicalPosition, LogicalSize } from "@tauri-apps/api/window";
+import { fitOnFormat } from "./ui/fit";
 import { parseFrame, parseJson, T } from "./frame";
 import { MirrorDecoder } from "./video/decoder";
 import { AudioPlayer } from "./audio/player";
@@ -16,9 +17,15 @@ export const sendControl = (control: Record<string, unknown>) => invoke<boolean>
 async function fitWindow(width: number, height: number) {
   const scale = await win.scaleFactor();
   const inner = (await win.innerSize()).toLogical(scale);
-  const h = inner.height;
-  const w = Math.round((h * width) / height);
-  await win.setSize(new LogicalSize(w, h));
+  const avail = { width: window.screen.availWidth, height: window.screen.availHeight };
+  const r = fitOnFormat({ width: inner.width, height: inner.height }, width, height, avail);
+  await win.setSize(new LogicalSize(r.width, r.height));
+  if (r.moved) {
+    const s = window.screen as Screen & { availLeft?: number; availTop?: number };
+    const left = s.availLeft ?? 0;
+    const top = s.availTop ?? 0;
+    await win.setPosition(new LogicalPosition(Math.max(left, left + avail.width - r.width - 16), top));
+  }
 }
 
 const decoder = new MirrorDecoder({

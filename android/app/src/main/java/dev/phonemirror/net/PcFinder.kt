@@ -8,12 +8,16 @@ import dev.phonemirror.protocol.Framing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import java.util.concurrent.Executors
 
 /** Browses the local network for PCs running the Phone Mirror receiver (mDNS). */
 class PcFinder(ctx: Context) {
     private val nsd = ctx.getSystemService(NsdManager::class.java)
-    private var executor = Executors.newSingleThreadExecutor()
+    /**
+     * Callbacks run on the main thread. NsdManager may still deliver callbacks after stop(); an
+     * executor that was shut down rejects them and the RejectedExecutionException kills the whole
+     * app (including a running mirror session). The main executor never shuts down.
+     */
+    private val executor = ctx.mainExecutor
     /** mDNS instance name → PC id, to remove the right entry when a service is lost. */
     private val idsByService = mutableMapOf<String, String>()
     private val _pcs = MutableStateFlow<List<PcInfo>>(emptyList())
@@ -41,7 +45,6 @@ class PcFinder(ctx: Context) {
     fun start() {
         if (discovering) return
         discovering = true
-        if (executor.isShutdown) executor = Executors.newSingleThreadExecutor()
         // a fresh listener each time: re-using one before onDiscoveryStopped throws "listener already in use"
         val l = newListener().also { discovery = it }
         runCatching { nsd.discoverServices(Framing.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, l) }
@@ -57,10 +60,10 @@ class PcFinder(ctx: Context) {
             infoCallbacks.values.forEach { runCatching { nsd.unregisterServiceInfoCallback(it) } }
         }
         infoCallbacks.clear()
-        executor.shutdown()
     }
 
     private fun publish(info: NsdServiceInfo, host: java.net.InetAddress?) {
+        if (!discovering) return // late callback after stop()
         host ?: return
         val attrs = info.attributes
         val id = attrs["id"]?.toString(Charsets.UTF_8) ?: info.serviceName
