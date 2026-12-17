@@ -47,6 +47,11 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         finder = PcFinder(this)
+        val wanted = buildList {
+            if (Build.VERSION.SDK_INT >= 33) add(android.Manifest.permission.POST_NOTIFICATIONS)
+            add(android.Manifest.permission.RECORD_AUDIO)
+        }.filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+        if (wanted.isNotEmpty()) requestPermissions(wanted.toTypedArray(), 1)
         setContentView(buildUi())
         Controller.state.let { flow -> scope.launch { flow.collect { render(it) } } }
     }

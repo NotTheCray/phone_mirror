@@ -26,18 +26,18 @@ import kotlin.concurrent.thread
 data class PcInfo(val id: String, val name: String, val host: InetAddress, val port: Int)
 
 /** One TCP session to the PC. Writer and reader run on their own threads (blocking IO). */
-class StreamClient {
+class StreamClient : dev.phonemirror.session.Transport {
     private val socket = Socket()
     private val queue = SendQueue { send(Control("requestKeyframe").toFrame().also { localKeyframeRequests.tryEmit(Unit) }) }
     private val _controls = Channel<Control>(capacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val _closed = MutableStateFlow(false)
 
     /** Controls sent by the PC (single consumer; buffered until collected). */
-    val controls: Flow<Control> = _controls.receiveAsFlow()
+    override val controls: Flow<Control> = _controls.receiveAsFlow()
     /** Emits when the local queue dropped video and wants a keyframe from the encoder. */
     val localKeyframeRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     /** True once the connection is gone (error, EOF or [close]). */
-    val closed: StateFlow<Boolean> = _closed
+    override val closed: StateFlow<Boolean> = _closed
 
     suspend fun connect(pc: PcInfo, hello: Hello): HelloAck = withContext(Dispatchers.IO) {
         socket.tcpNoDelay = true
@@ -61,7 +61,7 @@ class StreamClient {
     }
 
     /** Queue a frame (never blocks). Local keyframe requests are not sent to the PC. */
-    fun send(f: Frame) {
+    override fun send(f: Frame) {
         if (f.type == FrameType.CONTROL && f.jsonString().contains("\"requestKeyframe\"")) return
         queue.offer(f)
     }
@@ -91,7 +91,7 @@ class StreamClient {
         }
     }
 
-    fun close() {
+    override fun close() {
         queue.close()
         _controls.close()
         try { socket.close() } catch (_: Exception) {}
