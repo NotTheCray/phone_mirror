@@ -177,7 +177,7 @@ class MirrorService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val n = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setSmallIcon(dev.phonemirror.R.drawable.ic_stat_mirror)
             .setContentTitle("Phone Mirror spiegelt")
             .setContentText("Bildschirm und Ton werden an den PC gesendet.")
             .setOngoing(true)
