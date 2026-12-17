@@ -9,7 +9,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -32,9 +34,11 @@ class FakeVideo(var failOnStart: Int = 0) : VideoSource {
     var started: Triple<Int, Int, Preset>? = null
     var keyframeRequests = 0
     var stopped = false
+    var out: (Frame) -> Unit = {}
     override fun start(width: Int, height: Int, preset: Preset, out: (Frame) -> Unit) {
         if (++starts == failOnStart) throw IllegalStateException("encoder broke")
         started = Triple(width, height, preset)
+        this.out = out
         out(Frame(FrameType.VIDEO_CONFIG, 0, 0, byteArrayOf(0, 0, 0, 1, 0x67)))
         out(Frame(FrameType.VIDEO_FRAME, Frame.FLAG_KEYFRAME, 1, byteArrayOf(0, 0, 0, 1, 0x65)))
     }
@@ -44,7 +48,8 @@ class FakeVideo(var failOnStart: Int = 0) : VideoSource {
 
 class FakeAudio : AudioSource {
     var starts = 0; var stops = 0
-    override fun start(out: (Frame) -> Unit) { starts++ }
+    var out: (Frame) -> Unit = {}
+    override fun start(out: (Frame) -> Unit) { starts++; this.out = out }
     override fun stop() { stops++ }
 }
 
@@ -167,5 +172,80 @@ class MirrorSessionTest {
         t.incoming.send(Control("stop"))
         assertEquals(SessionState.Stopped, s.state.value)
         assertTrue(t.closedFlow.value)
+    }
+
+    // ---- private apps ----
+    private val delta get() = Frame(FrameType.VIDEO_FRAME, 0, 5, byteArrayOf(0, 0, 0, 1, 0x41))
+    private val key get() = Frame(FrameType.VIDEO_FRAME, Frame.FLAG_KEYFRAME, 6, byteArrayOf(0, 0, 0, 1, 0x65))
+    private val pcm get() = Frame(FrameType.AUDIO_FRAME, 0, 7, ByteArray(1920))
+
+    private fun withAudio(t: FakeTransport, v: FakeVideo, a: FakeAudio, scope: TestScope) =
+        MirrorSession(t, v, a, srcWidth = 1440, srcHeight = 3120, preset = Preset.FAST, scope = scope.backgroundScope)
+
+    @Test
+    fun privateModeDropsPictureAndSoundAndTellsPc() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo(); val a = FakeAudio()
+        withAudio(t, v, a, this).apply { start(); setPrivate(true) }
+        val before = t.sent.size
+        v.out(delta); v.out(key); a.out(pcm)
+        assertEquals(before, t.sent.size, "nothing private may leave the phone")
+        assertEquals(Control("privacy", on = true), t.controlsSent().last())
+    }
+
+    @Test
+    fun leavingPrivateModeResumesAtAKeyframe() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo(); val a = FakeAudio()
+        val s = withAudio(t, v, a, this).apply { start(); setPrivate(true) }
+        val requestsBefore = v.keyframeRequests
+        s.setPrivate(false)
+        assertEquals(Control("privacy", on = false), t.controlsSent().last())
+        assertEquals(requestsBefore + 1, v.keyframeRequests)
+        val before = t.sent.size
+        v.out(delta) // references frames the PC never got
+        assertEquals(before, t.sent.size)
+        v.out(key); v.out(delta); a.out(pcm)
+        assertEquals(listOf(key, delta, pcm), t.sent.drop(before))
+    }
+
+    @Test
+    fun formatChangesStillReachPcWhilePrivate() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo()
+        val s = session(t, v, this).apply { start(); setPrivate(true) }
+        s.onSourceSizeChanged(3120, 1440)
+        assertEquals(2, formats(t).size)
+        assertTrue(t.sent.last().type == FrameType.VIDEO_CONFIG, "config passes, keyframe does not")
+    }
+
+    @Test
+    fun privateBeforeStartIsAnnouncedAtStart() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo()
+        val s = session(t, v, this)
+        s.setPrivate(true)
+        assertTrue(t.sent.isEmpty())
+        s.start()
+        assertEquals(listOf(Control("privacy", on = true)), t.controlsSent())
+        assertTrue(t.sent.none { it.type == FrameType.VIDEO_FRAME })
+    }
+
+    @Test
+    fun repeatedPrivacyStateSendsNothing() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo()
+        val s = session(t, v, this).apply { start() }
+        s.setPrivate(false)
+        assertTrue(t.controlsSent().isEmpty())
+    }
+
+    @Test
+    fun privateModeKeepsTheConnectionAlive() = runTest(StandardTestDispatcher()) {
+        // the PC ends a session after 5 s without frames; private mode sends no picture
+        val t = FakeTransport(); val v = FakeVideo()
+        val s = MirrorSession(t, v, null, 1440, 3120, Preset.FAST, backgroundScope)
+        s.start(); s.setPrivate(true)
+        advanceTimeBy(4_500)
+        assertTrue(t.controlsSent().count { it == Control("privacy", on = true) } >= 4)
+        s.setPrivate(false)
+        val n = t.sent.size
+        advanceTimeBy(3_000)
+        assertEquals(n, t.sent.size, "no keep-alive once the private app is closed")
     }
 }

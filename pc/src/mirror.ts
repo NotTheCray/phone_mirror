@@ -1,6 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, LogicalPosition, LogicalSize } from "@tauri-apps/api/window";
 import { fitOnFormat } from "./ui/fit";
+import { PrivacyScreen, paintCover } from "./ui/privacy";
 import { parseFrame, parseJson, T } from "./frame";
 import { MirrorDecoder } from "./video/decoder";
 import { AudioPlayer } from "./audio/player";
@@ -9,6 +10,7 @@ import { listen } from "@tauri-apps/api/event";
 
 const canvas = document.getElementById("screen") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true })!;
+const privacy = new PrivacyScreen(() => paintCover(canvas));
 const win = getCurrentWindow();
 export const audio = new AudioPlayer();
 
@@ -33,6 +35,7 @@ const decoder = new MirrorDecoder({
   makeChunk: (init) => new EncodedVideoChunk(init),
   schedule: (cb) => requestAnimationFrame(cb),
   draw: (f: VideoFrame) => {
+    if (!privacy.mayDraw()) return;
     if (canvas.width !== f.displayWidth || canvas.height !== f.displayHeight) {
       canvas.width = f.displayWidth;
       canvas.height = f.displayHeight;
@@ -43,6 +46,7 @@ const decoder = new MirrorDecoder({
   onFormat: (w, h) => {
     canvas.width = w;
     canvas.height = h;
+    privacy.onCanvasReset();
     void fitWindow(w, h);
   },
 });
@@ -57,8 +61,9 @@ channel.onmessage = (buf) => {
     new Uint8Array(pcm.buffer).set(f.payload);
     audio.push(pcm, f.ptsUs);
   } else if (f.type === T.CONTROL) {
-    const c = parseJson<{ cmd: string; visible?: boolean }>(f.payload);
+    const c = parseJson<{ cmd: string; visible?: boolean; on?: boolean }>(f.payload);
     if (c.cmd === "visibility") document.getElementById("paused")!.hidden = c.visible !== false;
+    else if (c.cmd === "privacy") privacy.set(c.on === true);
   }
 };
 void invoke("attach_stream", { channel });

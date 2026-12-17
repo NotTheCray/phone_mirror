@@ -5,6 +5,8 @@ import dev.phonemirror.protocol.Frame
 import dev.phonemirror.protocol.FrameType
 import dev.phonemirror.protocol.VideoFormat
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,11 +52,22 @@ class MirrorSession(
     private val _state = MutableStateFlow(SessionState.Idle)
     val state: StateFlow<SessionState> = _state
 
+    /** A private app is on screen: no picture or sound leaves the phone. */
+    @Volatile private var private = false
+    /** After private mode: drop delta frames until the requested keyframe arrives. */
+    @Volatile private var awaitKeyframe = false
+    /** Re-announces private mode every second: the PC ends sessions after 5 s without frames. */
+    private var keepAlive: Job? = null
+
     fun start() {
         _state.value = SessionState.Running
         try {
             startVideo()
-            audio?.start(transport::send)
+            if (private) {
+                transport.send(Control("privacy", on = true).toFrame())
+                startKeepAlive()
+            }
+            audio?.start(::emitAudio)
         } catch (e: Exception) {
             shutdown(SessionState.Failed, sendStop = true)
             return
@@ -69,7 +82,37 @@ class MirrorSession(
     private fun startVideo() {
         val (w, h) = preset.sizeFor(srcWidth, srcHeight)
         transport.send(Frame.json(FrameType.VIDEO_FORMAT, VideoFormat(w, h).toJson()))
-        video.start(w, h, preset, transport::send)
+        video.start(w, h, preset, ::emitVideo)
+    }
+
+    private fun emitVideo(f: Frame) {
+        if (f.type == FrameType.VIDEO_FRAME) {
+            if (private) return
+            if (awaitKeyframe) {
+                if (!f.isKeyframe) return
+                awaitKeyframe = false
+            }
+        }
+        transport.send(f)
+    }
+
+    private fun emitAudio(f: Frame) {
+        if (f.type == FrameType.AUDIO_FRAME && private) return
+        transport.send(f)
+    }
+
+    /** A private app appeared/disappeared. Safe to call before [start] and from any thread. */
+    @Synchronized
+    fun setPrivate(value: Boolean) {
+        if (value == private) return
+        private = value
+        if (_state.value != SessionState.Running) return
+        transport.send(Control("privacy", on = value).toFrame())
+        if (value) startKeepAlive() else {
+            keepAlive?.cancel(); keepAlive = null
+            awaitKeyframe = true
+            video.requestKeyframe()
+        }
     }
 
     private fun onControl(c: Control) {
@@ -78,6 +121,17 @@ class MirrorSession(
             "setAudioMode" -> c.mode?.let(onAudioMode)
             "setQuality" -> c.preset?.let { key -> setPreset(Preset.fromKey(key)); onPreset(key) }
             "stop" -> stop()
+        }
+    }
+
+    private fun startKeepAlive() {
+        keepAlive?.cancel()
+        keepAlive = scope.launch {
+            while (true) {
+                delay(1_000)
+                if (!private || _state.value != SessionState.Running) break
+                transport.send(Control("privacy", on = true).toFrame())
+            }
         }
     }
 
@@ -120,6 +174,7 @@ class MirrorSession(
 
     private fun shutdown(end: SessionState, sendStop: Boolean) {
         _state.value = end
+        keepAlive?.cancel()
         if (sendStop) transport.send(Control("stop").toFrame())
         runCatching { video.stop() }
         runCatching { audio?.stop() }

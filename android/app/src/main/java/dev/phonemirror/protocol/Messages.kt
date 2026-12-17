@@ -26,12 +26,19 @@ data class AudioFormat(val sampleRate: Int = 48000, val channels: Int = 2, val e
     fun toJson() = """{"sampleRate":$sampleRate,"channels":$channels,"encoding":${q(encoding)}}"""
 }
 
-data class Control(val cmd: String, val preset: String? = null, val mode: String? = null, val visible: Boolean? = null) {
+data class Control(
+    val cmd: String,
+    val preset: String? = null,
+    val mode: String? = null,
+    val visible: Boolean? = null,
+    val on: Boolean? = null,
+) {
     fun toJson(): String = buildString {
         append("{\"cmd\":").append(q(cmd))
         preset?.let { append(",\"preset\":").append(q(it)) }
         mode?.let { append(",\"mode\":").append(q(it)) }
         visible?.let { append(",\"visible\":").append(it) }
+        on?.let { append(",\"on\":").append(it) }
         append('}')
     }
 
@@ -45,6 +52,7 @@ data class Control(val cmd: String, val preset: String? = null, val mode: String
                 o.optString("preset").ifEmpty { null },
                 o.optString("mode").ifEmpty { null },
                 if (o.has("visible")) o.getBoolean("visible") else null,
+                if (o.has("on")) o.getBoolean("on") else null,
             )
         }
     }

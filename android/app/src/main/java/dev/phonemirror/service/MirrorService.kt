@@ -25,6 +25,7 @@ import dev.phonemirror.net.StreamClient
 import dev.phonemirror.protocol.Framing
 import dev.phonemirror.protocol.Hello
 import dev.phonemirror.session.MirrorSession
+import dev.phonemirror.privacy.Privacy
 import dev.phonemirror.session.Preset
 import dev.phonemirror.session.SessionState
 import dev.phonemirror.ui.Controller
@@ -112,7 +113,10 @@ class MirrorService : Service() {
         )
         session = s
         launch { c.localKeyframeRequests.collect { s.requestKeyframe() } }
+        Privacy.state.setPrivateApps(prefs.privateApps)
+        s.setPrivate(Privacy.state.isPrivate.value)
         s.start()
+        launch { Privacy.state.isPrivate.collect { s.setPrivate(it) } }
         Controller.audioMode.value = prefs.audioMode
         launch { Controller.audioMode.collect { m -> mode.apply(m) } }
         Controller.preset.value = prefs.preset

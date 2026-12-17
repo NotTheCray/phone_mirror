@@ -25,7 +25,7 @@ Every message = 14-byte header + payload. All integers big-endian.
 | 0x12 | VIDEO_FRAME | phone→PC | H.264 Annex-B access unit; `flags & 0x01` = keyframe |
 | 0x20 | AUDIO_FORMAT | phone→PC | JSON `{"sampleRate":48000,"channels":2,"encoding":"s16le"}` |
 | 0x21 | AUDIO_FRAME | phone→PC | interleaved s16le PCM, 10 ms (480 frames × 2 ch = 1920 bytes) |
-| 0x30 | CONTROL | both | JSON `{"cmd":"stop"\|"requestKeyframe"\|"setQuality"\|"setAudioMode"\|"visibility", "preset"?: "sharp"\|"smooth"\|"fast"\|"saver", "mode"?: "pc_only"\|"both", "visible"?: bool}` |
+| 0x30 | CONTROL | both | JSON `{"cmd":"stop"\|"requestKeyframe"\|"setQuality"\|"setAudioMode"\|"visibility"\|"privacy"\|"ping", "preset"?: "sharp"\|"smooth"\|"fast"\|"saver", "mode"?: "pc_only"\|"both", "visible"?: bool, "on"?: bool}` |
 
 ## Session rules (PC side)
 
@@ -37,6 +37,9 @@ Every message = 14-byte header + payload. All integers big-endian.
 6. CONTROL `stop` or EOF → session ends.
 7. While a session runs the PC sends CONTROL `{"cmd":"ping"}` every second. The phone treats 5 s
    without any data from the PC as a lost connection (half-open TCP). Unknown CONTROL commands are ignored.
+8. Private apps: phone → PC `{"cmd":"privacy","on":true}` while an app from the user's private list
+   is visible. The phone sends no VIDEO_FRAME/AUDIO_FRAME meanwhile (format/config still flow);
+   after `on:false` the next video frame is a keyframe. The PC paints "Private App" over the picture.
 
 JSON payloads are UTF-8, compact (no spaces), keys in the order shown. Optional fields that are absent are omitted.
 

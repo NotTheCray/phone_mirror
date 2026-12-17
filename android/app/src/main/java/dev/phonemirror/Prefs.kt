@@ -24,4 +24,9 @@ class Prefs(ctx: Context) {
     var preset: String
         get() = sp.getString("preset", "sharp")!!
         set(v) = sp.edit().putString("preset", v).apply()
+
+    /** Package names of apps that are blacked out on the PC while visible. */
+    var privateApps: Set<String>
+        get() = sp.getStringSet("privateApps", emptySet())!!.toSet()
+        set(v) = sp.edit().putStringSet("privateApps", v.toSet()).apply()
 }

@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Phone Mirror</string>
+    <string name="privacy_service_label">Phone Mirror – Private Apps</string>
+    <string name="privacy_service_description">Erkennt, welche App gerade geöffnet ist, damit Phone Mirror deine privaten Apps am PC schwarz zeigt. Es wird nur der Name der geöffneten App gelesen, kein Bildschirminhalt, und nichts davon verlässt das Handy.</string>
 </resources>
