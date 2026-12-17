@@ -1,5 +1,9 @@
 pub mod mirror_window;
 pub mod protocol;
+pub mod pairing;
+pub mod discovery;
+pub mod server;
+pub mod app_sink;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
@@ -11,13 +15,66 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 static QUIT: AtomicBool = AtomicBool::new(false);
 
+pub struct ServerState(pub std::sync::Mutex<Option<server::ServerHandle>>);
+
+#[tauri::command]
+fn pairing_info(sink: tauri::State<'_, std::sync::Arc<app_sink::AppSink>>) -> Option<String> {
+    sink.pairing_name()
+}
+
+#[tauri::command]
+fn pairing_answer(allow: bool, sink: tauri::State<'_, std::sync::Arc<app_sink::AppSink>>) {
+    sink.answer_pairing(allow);
+}
+
+/// Stable id of this PC, persisted next to trusted.json.
+fn pc_id(dir: &std::path::Path) -> String {
+    let path = dir.join("pc.json");
+    if let Some(id) = std::fs::read(&path)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v["id"].as_str().map(str::to_string))
+    {
+        return id;
+    }
+    let id = uuid::Uuid::new_v4().to_string();
+    let _ = std::fs::create_dir_all(dir);
+    let _ = std::fs::write(&path, serde_json::json!({ "id": id }).to_string());
+    id
+}
+
+fn start_network(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = app.path().data_dir()?.join("PhoneMirror");
+    let id = pc_id(&dir);
+    let name = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".into());
+    let sink = std::sync::Arc::new(app_sink::AppSink::new(app.clone()));
+    app.manage(sink.clone());
+    app.manage(ServerState(std::sync::Mutex::new(None)));
+    let discovery = discovery::start(protocol::PORT, &id, &name)?;
+    app.manage(std::sync::Mutex::new(Some(discovery)));
+    let app2 = app.clone();
+    tauri::async_runtime::spawn(async move {
+        match tokio::net::TcpListener::bind(("0.0.0.0", protocol::PORT)).await {
+            Ok(listener) => {
+                let trust = pairing::TrustStore::load(&dir.join("trusted.json"));
+                let handle = server::spawn(listener, sink, trust, server::ServerConfig::default());
+                *app2.state::<ServerState>().0.lock().unwrap() = Some(handle);
+            }
+            Err(e) => eprintln!("phone-mirror: cannot listen on port {}: {e}", protocol::PORT),
+        }
+    });
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![pairing_info, pairing_answer])
         .setup(|app| {
             let handle = app.handle();
+            start_network(handle)?;
             let status = MenuItem::with_id(handle, "status", "Phone Mirror – bereit", false, None::<&str>)?;
             let autostart_on = handle.autolaunch().is_enabled().unwrap_or(false);
             let autostart = CheckMenuItem::with_id(handle, "autostart", "Mit Windows starten", true, autostart_on, None::<&str>)?;
