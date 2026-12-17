@@ -1,6 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
-import { parseFrame, T } from "./frame";
+import { parseFrame, parseJson, T } from "./frame";
 import { MirrorDecoder } from "./video/decoder";
 import { AudioPlayer } from "./audio/player";
 import { frameReady } from "./video/sync";
@@ -49,6 +49,9 @@ channel.onmessage = (buf) => {
     const pcm = new Int16Array(f.payload.byteLength >> 1);
     new Uint8Array(pcm.buffer).set(f.payload);
     audio.push(pcm, f.ptsUs);
+  } else if (f.type === T.CONTROL) {
+    const c = parseJson<{ cmd: string; visible?: boolean }>(f.payload);
+    if (c.cmd === "visibility") document.getElementById("paused")!.hidden = c.visible !== false;
   }
 };
 void invoke("attach_stream", { channel });

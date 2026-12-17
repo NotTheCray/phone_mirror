@@ -1,2 +1,5 @@
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 #screen { width: 100%; height: 100%; display: block; object-fit: contain; }
+#paused { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 24px; background: rgba(0, 0, 0, 0.72); color: #eee; font: 15px "Segoe UI", sans-serif; }
+#paused[hidden] { display: none; }

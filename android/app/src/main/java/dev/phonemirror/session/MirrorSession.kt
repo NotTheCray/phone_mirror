@@ -45,6 +45,7 @@ class MirrorSession(
     private val scope: CoroutineScope,
     private val onAudioMode: (String) -> Unit = {},
     private val onVisibility: (Boolean) -> Unit = {},
+    private val onPreset: (String) -> Unit = {},
 ) {
     private val _state = MutableStateFlow(SessionState.Idle)
     val state: StateFlow<SessionState> = _state
@@ -70,8 +71,26 @@ class MirrorSession(
         when (c.cmd) {
             "requestKeyframe" -> video.requestKeyframe()
             "setAudioMode" -> c.mode?.let(onAudioMode)
+            "setQuality" -> c.preset?.let { key -> setPreset(Preset.fromKey(key)); onPreset(key) }
             "stop" -> stop()
         }
+    }
+
+    /** Rotation or (Android 14+ single-app) captured content resize. Restarts video only. */
+    @Synchronized
+    fun onSourceSizeChanged(width: Int, height: Int) {
+        if (width == srcWidth && height == srcHeight) return
+        reconfigure(width, height, preset)
+    }
+
+    @Synchronized
+    fun setPreset(p: Preset) {
+        if (p != preset) reconfigure(srcWidth, srcHeight, p)
+    }
+
+    private fun reconfigure(width: Int, height: Int, p: Preset) {
+        srcWidth = width; srcHeight = height; preset = p
+        if (_state.value == SessionState.Running) startVideo()
     }
 
     /** Local keyframe need (e.g. send queue dropped frames). */

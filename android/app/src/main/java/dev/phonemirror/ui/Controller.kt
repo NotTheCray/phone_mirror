@@ -20,6 +20,8 @@ object Controller {
     val state = MutableStateFlow<SessionUi>(SessionUi.Idle)
     /** Current audio mode; the running service applies changes live. */
     val audioMode = MutableStateFlow("both")
+    /** Current quality preset key; the running service applies changes live. */
+    val preset = MutableStateFlow("fast")
 
     /** Asks for capture consent, then [dev.phonemirror.service.MirrorService] connects and runs the session. */
     fun start(ctx: Context, pc: PcInfo?) {
@@ -32,7 +34,7 @@ object Controller {
     }
 
     fun setAudioMode(ctx: Context, mode: String) { dev.phonemirror.Prefs(ctx).audioMode = mode; audioMode.value = mode }
-    fun setQuality(ctx: Context, preset: String) { dev.phonemirror.Prefs(ctx).preset = preset }
+    fun setQuality(ctx: Context, key: String) { dev.phonemirror.Prefs(ctx).preset = key; preset.value = key }
 
     fun refusal(reason: String?) = when (reason) {
         "busy" -> "Der PC spiegelt gerade schon ein anderes Handy."

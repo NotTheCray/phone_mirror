@@ -40,6 +40,12 @@ class FakeVideo : VideoSource {
     override fun stop() { stopped = true }
 }
 
+class FakeAudio : AudioSource {
+    var starts = 0; var stops = 0
+    override fun start(out: (Frame) -> Unit) { starts++ }
+    override fun stop() { stops++ }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class MirrorSessionTest {
     private fun session(t: FakeTransport, v: FakeVideo, scope: TestScope) =
@@ -83,5 +89,51 @@ class MirrorSessionTest {
         t.closedFlow.value = true
         assertEquals(SessionState.Lost, s.state.value)
         assertTrue(v.stopped)
+    }
+
+    private fun formats(t: FakeTransport) = t.sent.filter { it.type == FrameType.VIDEO_FORMAT }.map { it.jsonString() }
+
+    @Test
+    fun setQualityControlReconfiguresWithPreset() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo(); var saved: String? = null
+        MirrorSession(t, v, null, 1440, 3120, Preset.FAST, backgroundScope, onPreset = { saved = it }).start()
+        t.incoming.send(Control("setQuality", preset = "saver"))
+        assertEquals(Triple(432, 928, Preset.SAVER), v.started)
+        assertEquals(listOf("""{"width":576,"height":1248}""", """{"width":432,"height":928}"""), formats(t))
+        assertEquals("saver", saved)
+    }
+
+    @Test
+    fun rotationReconfiguresWithSwappedSize() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo()
+        val s = session(t, v, this); s.start()
+        s.onSourceSizeChanged(3120, 1440)
+        assertEquals(Triple(1248, 576, Preset.FAST), v.started)
+    }
+
+    @Test
+    fun contentResizeReconfigures() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo()
+        val s = session(t, v, this); s.start()
+        s.onSourceSizeChanged(1000, 2000)
+        assertEquals(Triple(640, 1280, Preset.FAST), v.started)
+    }
+
+    @Test
+    fun unchangedSizeDoesNothing() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo()
+        val s = session(t, v, this); s.start()
+        s.onSourceSizeChanged(1440, 3120)
+        assertEquals(1, formats(t).size)
+    }
+
+    @Test
+    fun reconfigureDoesNotRestartAudio() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo(); val a = FakeAudio()
+        val s = MirrorSession(t, v, a, 1440, 3120, Preset.FAST, backgroundScope)
+        s.start()
+        s.onSourceSizeChanged(3120, 1440)
+        t.incoming.send(Control("setQuality", preset = "sharp"))
+        assertEquals(1, a.starts); assertEquals(0, a.stops)
     }
 }

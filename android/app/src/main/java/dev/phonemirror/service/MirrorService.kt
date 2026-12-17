@@ -44,6 +44,8 @@ class MirrorService : Service() {
     private var session: MirrorSession? = null
     private var client: StreamClient? = null
     private var audioMode: AudioMode? = null
+    /** True once Android reported a captured-content size different from the display (single-app share). */
+    private var singleApp = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -65,6 +67,11 @@ class MirrorService : Service() {
         projection = proj
         proj.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { stopSession() }
+            override fun onCapturedContentResize(width: Int, height: Int) {
+                val (dw, dh, _) = screenSize()
+                singleApp = !(width == dw && height == dh) && !(width == dh && height == dw)
+                session?.onSourceSizeChanged(width, height)
+            }
             override fun onCapturedContentVisibilityChanged(isVisible: Boolean) {
                 session?.onVisibilityChanged(isVisible)
             }
@@ -94,12 +101,28 @@ class MirrorService : Service() {
         val s = MirrorSession(
             c, ScreenEncoder(proj, dpi), AudioCapture(proj), w, h, Preset.fromKey(prefs.preset), scope,
             onAudioMode = { m -> prefs.audioMode = m; Controller.audioMode.value = m },
+            onPreset = { p -> prefs.preset = p; Controller.preset.value = p },
         )
         session = s
         launch { c.localKeyframeRequests.collect { s.requestKeyframe() } }
         s.start()
         Controller.audioMode.value = prefs.audioMode
         launch { Controller.audioMode.collect { m -> mode.apply(m) } }
+        Controller.preset.value = prefs.preset
+        launch { Controller.preset.collect { p -> s.setPreset(Preset.fromKey(p)) } }
+        val dm = getSystemService(android.hardware.display.DisplayManager::class.java)
+        val rotationListener = object : android.hardware.display.DisplayManager.DisplayListener {
+            override fun onDisplayAdded(id: Int) {}
+            override fun onDisplayRemoved(id: Int) {}
+            override fun onDisplayChanged(id: Int) {
+                if (id != android.view.Display.DEFAULT_DISPLAY) return
+                val (nw, nh, _) = screenSize()
+                // in single-app mode onCapturedContentResize reports the real size; full-screen follows the display
+                if (Build.VERSION.SDK_INT < 34 || !singleApp) s.onSourceSizeChanged(nw, nh)
+            }
+        }
+        dm.registerDisplayListener(rotationListener, Handler(Looper.getMainLooper()))
+        launch { try { kotlinx.coroutines.awaitCancellation() } finally { dm.unregisterDisplayListener(rotationListener) } }
         Controller.state.value = SessionUi.Running(pc.name)
         val end = s.state.first { it == SessionState.Stopped || it == SessionState.Lost }
         if (end == SessionState.Lost) Controller.state.value = SessionUi.Failed("Verbindung verloren.")
