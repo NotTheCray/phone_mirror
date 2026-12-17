@@ -4,6 +4,7 @@ pub mod pairing;
 pub mod discovery;
 pub mod server;
 pub mod app_sink;
+pub mod stream;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
@@ -25,6 +26,19 @@ fn pairing_info(sink: tauri::State<'_, std::sync::Arc<app_sink::AppSink>>) -> Op
 #[tauri::command]
 fn pairing_answer(allow: bool, sink: tauri::State<'_, std::sync::Arc<app_sink::AppSink>>) {
     sink.answer_pairing(allow);
+}
+
+#[tauri::command]
+fn attach_stream(
+    channel: tauri::ipc::Channel<tauri::ipc::InvokeResponseBody>,
+    sink: tauri::State<'_, std::sync::Arc<app_sink::AppSink>>,
+) {
+    sink.attach(channel);
+}
+
+#[tauri::command]
+fn send_control(control: protocol::Control, server: tauri::State<'_, ServerState>) -> bool {
+    server.0.lock().unwrap().as_ref().is_some_and(|h| h.send_control(control))
 }
 
 /// Stable id of this PC, persisted next to trusted.json.
@@ -71,7 +85,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![pairing_info, pairing_answer])
+        .invoke_handler(tauri::generate_handler![pairing_info, pairing_answer, attach_stream, send_control])
         .setup(|app| {
             let handle = app.handle();
             start_network(handle)?;
@@ -79,10 +93,9 @@ pub fn run() {
             let autostart_on = handle.autolaunch().is_enabled().unwrap_or(false);
             let autostart = CheckMenuItem::with_id(handle, "autostart", "Mit Windows starten", true, autostart_on, None::<&str>)?;
             let folder = MenuItem::with_id(handle, "folder", "Ordner öffnen", true, None::<&str>)?;
-            let test = MenuItem::with_id(handle, "test", "Test-Fenster", true, None::<&str>)?;
             let quit = MenuItem::with_id(handle, "quit", "Beenden", true, None::<&str>)?;
             let sep = PredefinedMenuItem::separator(handle)?;
-            let menu = Menu::with_items(handle, &[&status, &sep, &autostart, &folder, &test, &sep, &quit])?;
+            let menu = Menu::with_items(handle, &[&status, &sep, &autostart, &folder, &sep, &quit])?;
             let autostart_item = autostart.clone();
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
@@ -102,9 +115,6 @@ pub fn run() {
                             let _ = std::fs::create_dir_all(&dir);
                             let _ = tauri_plugin_opener::open_path(dir, None::<&str>);
                         }
-                    }
-                    "test" => {
-                        let _ = mirror_window::open(app, 1080, 2400);
                     }
                     "quit" => {
                         QUIT.store(true, Ordering::SeqCst);

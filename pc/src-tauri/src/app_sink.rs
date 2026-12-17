@@ -2,6 +2,8 @@
 use crate::mirror_window;
 use crate::protocol::{Frame, VideoFormat};
 use crate::server::{EndReason, SessionSink};
+use crate::stream::{to_window_bytes, PreAttachBuffer};
+use tauri::ipc::{Channel, InvokeResponseBody};
 use std::future::Future;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -10,19 +12,35 @@ use tokio::sync::oneshot;
 
 pub const PAIRING_LABEL: &str = "pairing";
 
+#[derive(Default)]
+struct Forward {
+    channel: Option<Channel<InvokeResponseBody>>,
+    buffer: PreAttachBuffer,
+}
+
 pub struct AppSink {
     app: AppHandle,
     pairing: Mutex<Option<(String, oneshot::Sender<bool>)>>,
+    forward: Mutex<Forward>,
 }
 
 impl AppSink {
     pub fn new(app: AppHandle) -> AppSink {
-        AppSink { app, pairing: Mutex::new(None) }
+        AppSink { app, pairing: Mutex::new(None), forward: Mutex::new(Forward::default()) }
     }
 
     /// Name of the phone currently asking to pair (for the pairing window).
     pub fn pairing_name(&self) -> Option<String> {
         self.pairing.lock().unwrap().as_ref().map(|(n, _)| n.clone())
+    }
+
+    /// Called by the mirror window once it is ready; replays buffered frames.
+    pub fn attach(&self, channel: Channel<InvokeResponseBody>) {
+        let mut fw = self.forward.lock().unwrap();
+        for f in fw.buffer.take() {
+            let _ = channel.send(InvokeResponseBody::Raw(to_window_bytes(&f)));
+        }
+        fw.channel = Some(channel);
     }
 
     pub fn answer_pairing(&self, allow: bool) {
@@ -40,9 +58,20 @@ impl SessionSink for AppSink {
         let _ = mirror_window::open(&self.app, fmt.width, fmt.height);
     }
 
-    fn on_frame(&self, _f: Frame) {}
+    fn on_frame(&self, f: Frame) {
+        let mut fw = self.forward.lock().unwrap();
+        match &fw.channel {
+            Some(ch) => {
+                if ch.send(InvokeResponseBody::Raw(to_window_bytes(&f))).is_err() {
+                    fw.channel = None;
+                }
+            }
+            None => fw.buffer.push(f),
+        }
+    }
 
     fn on_end(&self, _reason: EndReason) {
+        *self.forward.lock().unwrap() = Forward::default();
         mirror_window::close(&self.app);
     }
 
