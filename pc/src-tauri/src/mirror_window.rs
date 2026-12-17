@@ -38,7 +38,21 @@ pub fn close(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.destroy();
     }
+    trim_memory();
 }
+
+/// Hands unused pages back to Windows so idle RAM drops right after a session.
+#[cfg(windows)]
+fn trim_memory() {
+    use windows_sys::Win32::System::{ProcessStatus::K32EmptyWorkingSet, Threading::GetCurrentProcess};
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        unsafe { K32EmptyWorkingSet(GetCurrentProcess()) };
+    });
+}
+
+#[cfg(not(windows))]
+fn trim_memory() {}
 
 #[cfg(windows)]
 fn show_without_activation(win: &WebviewWindow) {

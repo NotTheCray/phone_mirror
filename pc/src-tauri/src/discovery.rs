@@ -47,4 +47,40 @@ mod tests {
         // mdns-sd re-checks interfaces every IP_CHECK_INTERVAL and re-announces addr_auto services.
         assert!(IP_CHECK_INTERVAL_SECS <= 10);
     }
+
+    #[test]
+    fn advertised_service_is_browsable() {
+        let _h = start(27999, "test-pc-id", "TEST-PC").expect("start advertising");
+        let browser = ServiceDaemon::new().unwrap();
+        let rx = browser.browse(SERVICE_TYPE).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        while std::time::Instant::now() < deadline {
+            if let Ok(mdns_sd::ServiceEvent::ServiceResolved(info)) = rx.recv_timeout(std::time::Duration::from_millis(500)) {
+                if info.get_property_val_str("id") == Some("test-pc-id") {
+                    assert_eq!(info.get_port(), 27999);
+                    return;
+                }
+            }
+        }
+        panic!("service not found via mDNS");
+    }
+
+    /// Manual check against a running app: `PM_EXPECT_ID=<id from pc.json> cargo test live_app -- --ignored`
+    #[test]
+    #[ignore]
+    fn live_app_is_browsable() {
+        let want = std::env::var("PM_EXPECT_ID").expect("PM_EXPECT_ID");
+        let browser = ServiceDaemon::new().unwrap();
+        let rx = browser.browse(SERVICE_TYPE).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        while std::time::Instant::now() < deadline {
+            if let Ok(mdns_sd::ServiceEvent::ServiceResolved(info)) = rx.recv_timeout(std::time::Duration::from_millis(500)) {
+                if info.get_property_val_str("id") == Some(want.as_str()) {
+                    println!("found {} at {:?}:{}", info.get_fullname(), info.get_addresses(), info.get_port());
+                    return;
+                }
+            }
+        }
+        panic!("running app not found via mDNS");
+    }
 }
