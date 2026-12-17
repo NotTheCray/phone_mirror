@@ -41,3 +41,8 @@ JSON payloads are UTF-8, compact (no spaces), keys in the order shown. Optional 
 ## Notes
 
 (Device findings, e.g. audio-mode behaviour, are recorded here.)
+
+- **Audio mode `pc_only`** is implemented by setting STREAM_MUSIC volume to 0 during the session and
+  restoring it afterwards. Assumption: playback capture is taken before the stream volume is applied.
+  **Not yet verified on the owner's Samsung (Android 17)** — check in the first device test. If the PC
+  goes silent too, the fallback is a UI hint (see plan Task 8).

@@ -2,10 +2,13 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { parseFrame, T } from "./frame";
 import { MirrorDecoder } from "./video/decoder";
+import { AudioPlayer } from "./audio/player";
+import { frameReady } from "./video/sync";
 
 const canvas = document.getElementById("screen") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true })!;
 const win = getCurrentWindow();
+export const audio = new AudioPlayer();
 
 export const sendControl = (control: Record<string, unknown>) => invoke<boolean>("send_control", { control });
 
@@ -34,11 +37,18 @@ const decoder = new MirrorDecoder({
     canvas.height = h;
     void fitWindow(w, h);
   },
+  ready: (f) => frameReady(f.timestamp, audio.audioClockUs()),
 });
 
 const channel = new Channel<ArrayBuffer>();
 channel.onmessage = (buf) => {
   const f = parseFrame(buf);
   if (f.type >= T.VIDEO_FORMAT && f.type <= T.VIDEO_FRAME) decoder.onFrame(f.type, f.flags, f.ptsUs, f.payload);
+  else if (f.type === T.AUDIO_FRAME) {
+    // copy: the payload view must be 2-byte aligned and transferable
+    const pcm = new Int16Array(f.payload.byteLength >> 1);
+    new Uint8Array(pcm.buffer).set(f.payload);
+    audio.push(pcm, f.ptsUs);
+  }
 };
 void invoke("attach_stream", { channel });

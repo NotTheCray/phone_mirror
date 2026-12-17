@@ -17,6 +17,8 @@ import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import dev.phonemirror.Prefs
+import dev.phonemirror.capture.AudioCapture
+import dev.phonemirror.capture.AudioMode
 import dev.phonemirror.capture.ScreenEncoder
 import dev.phonemirror.net.PcInfo
 import dev.phonemirror.net.StreamClient
@@ -41,6 +43,7 @@ class MirrorService : Service() {
     private var projection: MediaProjection? = null
     private var session: MirrorSession? = null
     private var client: StreamClient? = null
+    private var audioMode: AudioMode? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -87,12 +90,16 @@ class MirrorService : Service() {
         }
         prefs.lastPcId = pc.id
         val (w, h, dpi) = screenSize()
+        val mode = AudioMode(this@MirrorService).also { audioMode = it }
         val s = MirrorSession(
-            c, ScreenEncoder(proj, dpi), null, w, h, Preset.fromKey(prefs.preset), scope,
+            c, ScreenEncoder(proj, dpi), AudioCapture(proj), w, h, Preset.fromKey(prefs.preset), scope,
+            onAudioMode = { m -> prefs.audioMode = m; Controller.audioMode.value = m },
         )
         session = s
         launch { c.localKeyframeRequests.collect { s.requestKeyframe() } }
         s.start()
+        Controller.audioMode.value = prefs.audioMode
+        launch { Controller.audioMode.collect { m -> mode.apply(m) } }
         Controller.state.value = SessionUi.Running(pc.name)
         val end = s.state.first { it == SessionState.Stopped || it == SessionState.Lost }
         if (end == SessionState.Lost) Controller.state.value = SessionUi.Failed("Verbindung verloren.")
@@ -114,6 +121,7 @@ class MirrorService : Service() {
 
     private fun stopSession(keepUiState: Boolean = false) {
         session?.stop(); session = null
+        audioMode?.restore(); audioMode = null
         client?.close(); client = null
         projection?.let { p -> projection = null; runCatching { p.stop() } }
         if (!keepUiState) Controller.state.value = SessionUi.Idle
