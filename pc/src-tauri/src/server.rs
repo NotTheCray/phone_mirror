@@ -30,11 +30,17 @@ pub trait SessionSink: Send + Sync + 'static {
 pub struct ServerConfig {
     pub hello_timeout: Duration,
     pub idle_timeout: Duration,
+    /// The PC pings the phone so the phone notices a silently vanished PC (half-open TCP).
+    pub ping_interval: Duration,
 }
 
 impl Default for ServerConfig {
     fn default() -> Self {
-        ServerConfig { hello_timeout: Duration::from_secs(3), idle_timeout: Duration::from_secs(5) }
+        ServerConfig {
+            hello_timeout: Duration::from_secs(3),
+            idle_timeout: Duration::from_secs(5),
+            ping_interval: Duration::from_secs(1),
+        }
     }
 }
 
@@ -127,7 +133,15 @@ async fn handle_conn<S: SessionSink>(
     }
 
     let (tx, mut rx) = mpsc::unbounded_channel::<Frame>();
-    shared.lock().unwrap().active = Some(Some(tx));
+    shared.lock().unwrap().active = Some(Some(tx.clone()));
+    let ping_task = tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(cfg.ping_interval).await;
+            if tx.send(Frame::json(FrameType::Control, &Control::cmd("ping"))).is_err() {
+                break;
+            }
+        }
+    });
     let (mut reader, mut writer) = stream.into_split();
     let writer_task = tokio::spawn(async move {
         while let Some(f) = rx.recv().await {
@@ -161,9 +175,11 @@ async fn handle_conn<S: SessionSink>(
             }
         }
     };
-    release();
+    ping_task.abort();
     writer_task.abort();
+    // report the end before a new session can be accepted, so sinks never see them interleaved
     sink.on_end(reason);
+    release();
 }
 
 #[cfg(test)]
@@ -201,7 +217,11 @@ mod tests {
         for id in trusted { store.trust(id, "x").unwrap(); }
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let cfg = ServerConfig { hello_timeout: Duration::from_millis(500), idle_timeout: Duration::from_millis(400) };
+        let cfg = ServerConfig {
+            hello_timeout: Duration::from_millis(500),
+            idle_timeout: Duration::from_millis(400),
+            ping_interval: Duration::from_millis(100),
+        };
         let handle = spawn(listener, sink, store, cfg);
         Env { addr, handle, _dir: dir }
     }
@@ -307,5 +327,28 @@ mod tests {
         let f = read_frame(&mut s).await.unwrap();
         assert_eq!(f.ty, FrameType::Control);
         assert_eq!(f.parse::<Control>().unwrap(), Control::cmd("requestKeyframe"));
+    }
+
+    #[tokio::test]
+    async fn pc_pings_phone_while_session_runs() {
+        let env = start(Fake::new(true), &["p1"]).await;
+        let (mut s, _) = hello(env.addr, "p1", 1).await;
+        let f = tokio::time::timeout(Duration::from_millis(500), read_frame(&mut s)).await.unwrap().unwrap();
+        assert_eq!(f.parse::<Control>().unwrap(), Control::cmd("ping"));
+    }
+
+    #[tokio::test]
+    async fn session_end_is_reported_before_next_session_starts() {
+        let sink = Fake::new(true);
+        let env = start(sink.clone(), &["p1"]).await;
+        let (mut s, _) = hello(env.addr, "p1", 1).await;
+        send(&mut s, video_format()).await;
+        send(&mut s, Frame::json(FrameType::Control, &Control::cmd("stop"))).await;
+        let (mut s2, ack) = hello(env.addr, "p1", 1).await;
+        assert!(ack.accepted);
+        send(&mut s2, video_format()).await;
+        settle().await;
+        let ev: Vec<Ev> = sink.events().into_iter().filter(|e| !matches!(e, Ev::Frame(_))).collect();
+        assert_eq!(ev, vec![Ev::Start(576, 1248), Ev::End(EndReason::Stopped), Ev::Start(576, 1248)]);
     }
 }

@@ -26,9 +26,12 @@ import kotlin.concurrent.thread
 data class PcInfo(val id: String, val name: String, val host: InetAddress, val port: Int)
 
 /** One TCP session to the PC. Writer and reader run on their own threads (blocking IO). */
-class StreamClient : dev.phonemirror.session.Transport {
+class StreamClient(
+    /** The PC pings every second; no data for this long means the PC is gone (half-open TCP). */
+    private val readTimeoutMs: Int = 5000,
+) : dev.phonemirror.session.Transport {
     private val socket = Socket()
-    private val queue = SendQueue { send(Control("requestKeyframe").toFrame().also { localKeyframeRequests.tryEmit(Unit) }) }
+    private val queue = SendQueue(onOverflow = { close() }) { send(Control("requestKeyframe").toFrame().also { localKeyframeRequests.tryEmit(Unit) }) }
     private val _controls = Channel<Control>(capacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val _closed = MutableStateFlow(false)
 
@@ -54,7 +57,7 @@ class StreamClient : dev.phonemirror.session.Transport {
             close()
             return@withContext ack
         }
-        socket.soTimeout = 0
+        socket.soTimeout = readTimeoutMs
         startWriter(BufferedOutputStream(out, 64 * 1024))
         startReader(input)
         ack

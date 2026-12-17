@@ -32,7 +32,7 @@ interface AudioSource {
     fun stop()
 }
 
-enum class SessionState { Idle, Running, Stopped, Lost }
+enum class SessionState { Idle, Running, Stopped, Lost, Failed }
 
 /** Ties capture sources to the transport. All callbacks may come from any thread. */
 class MirrorSession(
@@ -52,8 +52,13 @@ class MirrorSession(
 
     fun start() {
         _state.value = SessionState.Running
-        startVideo()
-        audio?.start(transport::send)
+        try {
+            startVideo()
+            audio?.start(transport::send)
+        } catch (e: Exception) {
+            shutdown(SessionState.Failed, sendStop = true)
+            return
+        }
         scope.launch { transport.controls.collect(::onControl) }
         scope.launch {
             transport.closed.first { it }
@@ -90,7 +95,12 @@ class MirrorSession(
 
     private fun reconfigure(width: Int, height: Int, p: Preset) {
         srcWidth = width; srcHeight = height; preset = p
-        if (_state.value == SessionState.Running) startVideo()
+        if (_state.value != SessionState.Running) return
+        try {
+            startVideo()
+        } catch (e: Exception) {
+            shutdown(SessionState.Failed, sendStop = true)
+        }
     }
 
     /** Local keyframe need (e.g. send queue dropped frames). */
@@ -111,8 +121,8 @@ class MirrorSession(
     private fun shutdown(end: SessionState, sendStop: Boolean) {
         _state.value = end
         if (sendStop) transport.send(Control("stop").toFrame())
-        video.stop()
-        audio?.stop()
+        runCatching { video.stop() }
+        runCatching { audio?.stop() }
         if (sendStop) Thread.sleep(50) // let the writer flush the stop frame
         transport.close()
     }

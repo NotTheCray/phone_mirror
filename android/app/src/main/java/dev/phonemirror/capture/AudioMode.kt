@@ -11,17 +11,24 @@ import android.media.AudioManager
  */
 class AudioMode(ctx: Context) {
     private val am = ctx.getSystemService(AudioManager::class.java)
-    private var savedVolume: Int? = null
+    // persisted, so a crash or kill never leaves the phone muted
+    private val sp = ctx.getSharedPreferences("phonemirror", Context.MODE_PRIVATE)
 
     fun apply(mode: String) {
         if (mode == "pc_only") {
-            if (savedVolume == null) savedVolume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            if (!sp.contains(KEY)) sp.edit().putInt(KEY, am.getStreamVolume(AudioManager.STREAM_MUSIC)).commit()
             runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0) }
         } else restore()
     }
 
     fun restore() {
-        savedVolume?.let { v -> runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) } }
-        savedVolume = null
+        if (!sp.contains(KEY)) return
+        val v = sp.getInt(KEY, 0)
+        runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) }
+        sp.edit().remove(KEY).commit()
+    }
+
+    companion object {
+        private const val KEY = "savedMediaVolume"
     }
 }

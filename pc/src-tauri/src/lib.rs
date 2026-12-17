@@ -54,20 +54,20 @@ fn media_dir(app: &tauri::AppHandle, videos: bool) -> Result<std::path::PathBuf,
     Ok(base.map_err(|e| e.to_string())?.join("PhoneMirror"))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn save_screenshot(request: tauri::ipc::Request<'_>, app: tauri::AppHandle) -> Result<String, String> {
     let png = body_bytes(&request)?;
     let p = files::save_screenshot(&media_dir(&app, false)?, chrono::Local::now(), &png).map_err(|e| e.to_string())?;
     Ok(p.to_string_lossy().into_owned())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn recording_begin(app: tauri::AppHandle, recs: tauri::State<'_, std::sync::Mutex<files::Recordings>>) -> Result<u32, String> {
     let dir = media_dir(&app, true)?;
     recs.lock().unwrap().begin(&dir, chrono::Local::now()).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn recording_append(request: tauri::ipc::Request<'_>, recs: tauri::State<'_, std::sync::Mutex<files::Recordings>>) -> Result<(), String> {
     let id: u32 = request
         .headers()
@@ -79,7 +79,7 @@ fn recording_append(request: tauri::ipc::Request<'_>, recs: tauri::State<'_, std
     recs.lock().unwrap().append(id, &chunk).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn recording_end(id: u32, recs: tauri::State<'_, std::sync::Mutex<files::Recordings>>) -> Result<String, String> {
     let p = recs.lock().unwrap().end(id).map_err(|e| e.to_string())?;
     Ok(p.to_string_lossy().into_owned())

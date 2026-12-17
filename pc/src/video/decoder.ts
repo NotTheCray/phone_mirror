@@ -21,13 +21,14 @@ export interface DecoderDeps {
   draw: (f: any) => void;
   requestKeyframe: () => void;
   onFormat: (width: number, height: number) => void;
-  /** Optional A/V sync: return false to keep the frame for a later tick. */
-  ready?: (f: DrawableFrame) => boolean;
 }
 
 const MAX_QUEUE = 3;
 
-/** WebCodecs H.264 (Annex-B) decoder that always renders the newest frame. */
+/**
+ * WebCodecs H.264 (Annex-B) decoder that always renders the newest frame immediately.
+ * No A/V hold: video is never delayed to wait for audio (latency first; audio buffer is kept small).
+ */
 export class MirrorDecoder {
   private decoder: DecoderLike | null = null;
   private codec = "";
@@ -66,10 +67,11 @@ export class MirrorDecoder {
     this.decoder = this.deps.factory(
       (f) => this.onOutput(f),
       () => {
-        // decoder error: start over at the next keyframe
-        this.needReconfigure = true;
-        this.waitingKey = true;
-        this.deps.requestKeyframe();
+        // decoder error: fresh decoder with the cached config, resume at the next keyframe
+        queueMicrotask(() => {
+          this.configure(this.codec);
+          this.deps.requestKeyframe();
+        });
       },
     );
     this.decoder.configure({ codec, optimizeForLatency: true, hardwareAcceleration: "prefer-hardware" });
@@ -110,10 +112,6 @@ export class MirrorDecoder {
       this.tickScheduled = false;
       const f = this.pending;
       if (!f) return;
-      if (this.deps.ready && !this.deps.ready(f)) {
-        this.scheduleTick();
-        return;
-      }
       this.pending = null;
       this.deps.draw(f);
       f.close();

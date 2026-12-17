@@ -82,6 +82,26 @@ class StreamClientTest {
     }
 }
 
+class StreamClientTimeoutTest {
+    private val server = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
+    @AfterEach fun tearDown() = server.close()
+
+    @Test
+    fun closesWhenPcGoesSilent() = runBlocking {
+        val t = thread {
+            server.accept().use { s ->
+                Framing.read(DataInputStream(s.getInputStream()))
+                s.getOutputStream().write(Framing.encode(Frame.json(FrameType.HELLO_ACK, """{"accepted":true,"reason":null}""")))
+                Thread.sleep(1500) // half-open: no pings, no FIN
+            }
+        }
+        val c = StreamClient(readTimeoutMs = 300)
+        c.connect(PcInfo("pc", "PC", InetAddress.getLoopbackAddress(), server.localPort), Hello(1, "d", "G"))
+        withTimeout(1200) { c.closed.first { it } }
+        t.join()
+    }
+}
+
 class SendQueueTest {
     private fun video(ptsMs: Long, key: Boolean = false) =
         Frame(FrameType.VIDEO_FRAME, if (key) Frame.FLAG_KEYFRAME else 0, ptsMs * 1000, ByteArray(10))
@@ -118,6 +138,16 @@ class SendQueueTest {
         val q = SendQueue {}
         q.close()
         assertFalse(q.offer(audio(0)))
+        assertEquals(null, q.take())
+    }
+
+    @Test
+    fun overflowClosesQueue() {
+        var overflow = 0
+        val q = SendQueue(maxBytes = 5000, onOverflow = { overflow++ }) {}
+        assertTrue(q.offer(audio(0))); assertTrue(q.offer(audio(10)))
+        assertFalse(q.offer(audio(20)))
+        assertEquals(1, overflow)
         assertEquals(null, q.take())
     }
 }

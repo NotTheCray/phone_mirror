@@ -55,6 +55,7 @@ class MirrorService : Service() {
         }
         if (intent == null || projection != null) return START_NOT_STICKY
         startInForeground()
+        AudioMode(this).restore() // leftover from a session that was killed
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
         @Suppress("DEPRECATION")
         val data: Intent = intent.getParcelableExtra(EXTRA_RESULT_DATA) ?: run { stopSelf(); return START_NOT_STICKY }
@@ -63,7 +64,8 @@ class MirrorService : Service() {
             InetAddress.getByName(intent.getStringExtra(EXTRA_PC_HOST)), intent.getIntExtra(EXTRA_PC_PORT, Framing.PORT),
         )
         val mpm = getSystemService(MediaProjectionManager::class.java)
-        val proj = mpm.getMediaProjection(resultCode, data) ?: run { stopSelf(); return START_NOT_STICKY }
+        val proj = runCatching { mpm.getMediaProjection(resultCode, data) }.getOrNull()
+            ?: run { Controller.state.value = SessionUi.Failed("Aufnahme nicht erlaubt."); stopSession(keepUiState = true); return START_NOT_STICKY }
         projection = proj
         proj.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { stopSession() }
@@ -80,7 +82,12 @@ class MirrorService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun connectAndRun(proj: MediaProjection, pc: PcInfo) = scope.launch {
+    private fun connectAndRun(proj: MediaProjection, pc: PcInfo) = scope.launch(
+        kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+            Controller.state.value = SessionUi.Failed("Fehler: ${e.message}")
+            stopSession(keepUiState = true)
+        },
+    ) {
         val prefs = Prefs(this@MirrorService)
         Controller.state.value = SessionUi.Connecting
         val c = StreamClient()
@@ -124,9 +131,13 @@ class MirrorService : Service() {
         dm.registerDisplayListener(rotationListener, Handler(Looper.getMainLooper()))
         launch { try { kotlinx.coroutines.awaitCancellation() } finally { dm.unregisterDisplayListener(rotationListener) } }
         Controller.state.value = SessionUi.Running(pc.name)
-        val end = s.state.first { it == SessionState.Stopped || it == SessionState.Lost }
-        if (end == SessionState.Lost) Controller.state.value = SessionUi.Failed("Verbindung verloren.")
-        stopSession(keepUiState = end == SessionState.Lost)
+        val end = s.state.first { it == SessionState.Stopped || it == SessionState.Lost || it == SessionState.Failed }
+        when (end) {
+            SessionState.Lost -> Controller.state.value = SessionUi.Failed("Verbindung verloren.")
+            SessionState.Failed -> Controller.state.value = SessionUi.Failed("Bildschirmaufnahme fehlgeschlagen.")
+            else -> {}
+        }
+        stopSession(keepUiState = end != SessionState.Stopped)
     }
 
     private fun screenSize(): Triple<Int, Int, Int> {

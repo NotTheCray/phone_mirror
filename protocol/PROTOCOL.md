@@ -35,6 +35,8 @@ Every message = 14-byte header + payload. All integers big-endian.
 4. Unknown `deviceId` → user is asked "allow this phone?"; no → `denied`; yes → remembered.
 5. No frame for 5 s → session ends (timeout).
 6. CONTROL `stop` or EOF → session ends.
+7. While a session runs the PC sends CONTROL `{"cmd":"ping"}` every second. The phone treats 5 s
+   without any data from the PC as a lost connection (half-open TCP). Unknown CONTROL commands are ignored.
 
 JSON payloads are UTF-8, compact (no spaces), keys in the order shown. Optional fields that are absent are omitted.
 

@@ -3,7 +3,6 @@ import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { parseFrame, parseJson, T } from "./frame";
 import { MirrorDecoder } from "./video/decoder";
 import { AudioPlayer } from "./audio/player";
-import { frameReady } from "./video/sync";
 import { createToolbar } from "./ui/toolbar";
 import { listen } from "@tauri-apps/api/event";
 
@@ -39,7 +38,6 @@ const decoder = new MirrorDecoder({
     canvas.height = h;
     void fitWindow(w, h);
   },
-  ready: (f) => frameReady(f.timestamp, audio.audioClockUs()),
 });
 
 const channel = new Channel<ArrayBuffer>();

@@ -27,11 +27,13 @@ class FakeTransport : Transport {
     fun controlsSent() = sent.filter { it.type == FrameType.CONTROL }.map { Control.fromJson(it.jsonString()) }
 }
 
-class FakeVideo : VideoSource {
+class FakeVideo(var failOnStart: Int = 0) : VideoSource {
+    private var starts = 0
     var started: Triple<Int, Int, Preset>? = null
     var keyframeRequests = 0
     var stopped = false
     override fun start(width: Int, height: Int, preset: Preset, out: (Frame) -> Unit) {
+        if (++starts == failOnStart) throw IllegalStateException("encoder broke")
         started = Triple(width, height, preset)
         out(Frame(FrameType.VIDEO_CONFIG, 0, 0, byteArrayOf(0, 0, 0, 1, 0x67)))
         out(Frame(FrameType.VIDEO_FRAME, Frame.FLAG_KEYFRAME, 1, byteArrayOf(0, 0, 0, 1, 0x65)))
@@ -135,5 +137,35 @@ class MirrorSessionTest {
         s.onSourceSizeChanged(3120, 1440)
         t.incoming.send(Control("setQuality", preset = "sharp"))
         assertEquals(1, a.starts); assertEquals(0, a.stops)
+    }
+
+    @Test
+    fun encoderFailureAtStartFailsSessionWithoutCrash() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo(failOnStart = 1)
+        val s = session(t, v, this)
+        s.start()
+        assertEquals(SessionState.Failed, s.state.value)
+        assertEquals(listOf(Control("stop")), t.controlsSent())
+        assertTrue(t.closedFlow.value)
+    }
+
+    @Test
+    fun encoderFailureOnReconfigureFailsSession() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo(failOnStart = 2)
+        val s = session(t, v, this)
+        s.start()
+        s.onSourceSizeChanged(3120, 1440)
+        assertEquals(SessionState.Failed, s.state.value)
+        assertTrue(v.stopped)
+    }
+
+    @Test
+    fun remoteStopEndsSession() = runTest(UnconfinedTestDispatcher()) {
+        val t = FakeTransport(); val v = FakeVideo()
+        val s = session(t, v, this)
+        s.start()
+        t.incoming.send(Control("stop"))
+        assertEquals(SessionState.Stopped, s.state.value)
+        assertTrue(t.closedFlow.value)
     }
 }

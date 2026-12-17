@@ -27,6 +27,7 @@ class ScreenEncoder(private val projection: MediaProjection, private val density
     @Volatile private var running = false
 
     override fun start(width: Int, height: Int, preset: Preset, out: (Frame) -> Unit) {
+        display?.surface = null // never let the display draw into a released surface
         stopEncoder()
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
@@ -39,6 +40,8 @@ class ScreenEncoder(private val projection: MediaProjection, private val density
             setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
             setInteger(MediaFormat.KEY_PRIORITY, 0)
             if (Build.VERSION.SDK_INT >= 30) setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
+            // SPS/PPS before every keyframe: the PC can recover from decoder errors at any keyframe
+            setInteger(MediaFormat.KEY_PREPEND_HEADER_TO_SYNC_FRAMES, 1)
         }
         val c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         val high = c.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).profileLevels
@@ -50,6 +53,7 @@ class ScreenEncoder(private val projection: MediaProjection, private val density
         try {
             c.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         } catch (e: Exception) {
+            c.reset()
             format.removeKey(MediaFormat.KEY_PROFILE) // some encoders reject explicit profiles
             if (Build.VERSION.SDK_INT >= 30) format.removeKey(MediaFormat.KEY_LOW_LATENCY)
             c.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)

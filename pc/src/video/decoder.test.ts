@@ -8,13 +8,15 @@ const json = (o: unknown) => new TextEncoder().encode(JSON.stringify(o));
 
 function setup() {
   const decoders: (DecoderLike & { configs: any[]; chunks: any[]; output: (f: any) => void })[] = [];
+  const errors: ((e: unknown) => void)[] = [];
   let queue = 0;
   const ticks: (() => void)[] = [];
   const drawn: any[] = [];
   const requestKeyframe = vi.fn();
   const onFormat = vi.fn();
   const dec = new MirrorDecoder({
-    factory: (output) => {
+    factory: (output, error) => {
+      errors.push(error);
       const d: any = {
         configs: [], chunks: [], output, state: "unconfigured",
         configure(c: any) { this.configs.push(c); this.state = "configured"; },
@@ -33,7 +35,7 @@ function setup() {
   });
   const frame = (key: boolean, pts: number) =>
     dec.onFrame(T.VIDEO_FRAME, key ? KEY : 0, pts, new Uint8Array([0, 0, 0, 1, key ? 0x65 : 0x41]));
-  return { dec, decoders, drawn, ticks, requestKeyframe, onFormat, frame, setQueue: (n: number) => (queue = n) };
+  return { dec, errors, decoders, drawn, ticks, requestKeyframe, onFormat, frame, setQueue: (n: number) => (queue = n) };
 }
 
 describe("MirrorDecoder", () => {
@@ -99,5 +101,30 @@ describe("MirrorDecoder", () => {
     s.ticks.forEach((t) => t());
     expect(s.drawn).toEqual([b]);
     expect(b.close).toHaveBeenCalled();
+  });
+
+  it("never holds a decoded frame back (no A/V hold)", () => {
+    const s = setup();
+    s.dec.onFrame(T.VIDEO_FORMAT, 0, 0, json({ width: 576, height: 1248 }));
+    s.dec.onFrame(T.VIDEO_CONFIG, 0, 0, SPS_CFG);
+    const f = { timestamp: 1, close: vi.fn() };
+    s.decoders[0].output(f);
+    s.ticks.forEach((t) => t());
+    expect(s.drawn).toEqual([f]);
+  });
+
+  it("recovers from a decoder error at the next keyframe without a new config", async () => {
+    const s = setup();
+    s.dec.onFrame(T.VIDEO_FORMAT, 0, 0, json({ width: 576, height: 1248 }));
+    s.dec.onFrame(T.VIDEO_CONFIG, 0, 0, SPS_CFG);
+    s.frame(true, 1);
+    s.errors[0](new Error("decode failed"));
+    await Promise.resolve();
+    expect(s.requestKeyframe).toHaveBeenCalled();
+    s.frame(false, 2);
+    s.frame(true, 3);
+    expect(s.decoders.length).toBe(2);
+    expect(s.decoders[1].configs[0].codec).toBe("avc1.640028");
+    expect(s.decoders[1].chunks.map((c: any) => c.timestamp)).toEqual([3]);
   });
 });
