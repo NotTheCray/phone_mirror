@@ -4,6 +4,8 @@ import { parseFrame, parseJson, T } from "./frame";
 import { MirrorDecoder } from "./video/decoder";
 import { AudioPlayer } from "./audio/player";
 import { frameReady } from "./video/sync";
+import { createToolbar } from "./ui/toolbar";
+import { listen } from "@tauri-apps/api/event";
 
 const canvas = document.getElementById("screen") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true })!;
@@ -55,3 +57,6 @@ channel.onmessage = (buf) => {
   }
 };
 void invoke("attach_stream", { channel });
+
+const recorder = createToolbar({ canvas, recordAudio: audio.recordTap.stream, sendControl });
+void listen("session-end", () => void recorder.onSessionEnd());

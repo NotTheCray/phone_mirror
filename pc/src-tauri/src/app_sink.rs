@@ -7,7 +7,7 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use std::future::Future;
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tokio::sync::oneshot;
 
 pub const PAIRING_LABEL: &str = "pairing";
@@ -72,7 +72,16 @@ impl SessionSink for AppSink {
 
     fn on_end(&self, _reason: EndReason) {
         *self.forward.lock().unwrap() = Forward::default();
-        mirror_window::close(&self.app);
+        // let the window finish a running recording, then close it and any file left open
+        let _ = self.app.emit_to(mirror_window::LABEL, "session-end", ());
+        let app = self.app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+            mirror_window::close(&app);
+            if let Some(recs) = app.try_state::<Mutex<crate::files::Recordings>>() {
+                recs.lock().unwrap().end_all();
+            }
+        });
     }
 
     fn ask_pairing(&self, name: &str) -> impl Future<Output = bool> + Send {
