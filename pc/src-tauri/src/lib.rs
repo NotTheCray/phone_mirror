@@ -1,4 +1,5 @@
 pub mod mirror_window;
+pub mod protocol;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
