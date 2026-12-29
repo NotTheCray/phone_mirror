@@ -43,11 +43,11 @@ Every message = 14-byte header + payload. All integers big-endian.
 
 JSON payloads are UTF-8, compact (no spaces), keys in the order shown. Optional fields that are absent are omitted.
 
+## Security
+
+Version 1 has no encryption, and the phone does not authenticate the PC. Only use it in trusted networks.
+
 ## Notes
 
-(Device findings, e.g. audio-mode behaviour, are recorded here.)
-
-- **Audio mode `pc_only`** is implemented by setting STREAM_MUSIC volume to 0 during the session and
-  restoring it afterwards. Assumption: playback capture is taken before the stream volume is applied.
-  **Not yet verified on the owner's Samsung (Android 17)** — check in the first device test. If the PC
-  goes silent too, the fallback is a UI hint (see plan Task 8).
+- **Audio mode `pc_only`** sets the STREAM_MUSIC volume to 0 during the session and restores it afterwards.
+  This relies on playback capture being taken before the stream volume is applied, which can differ between devices.
