@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { icons } from "./icons";
 import { Recorder } from "./recorder";
 
 export interface ToolbarDeps {
@@ -19,6 +20,13 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   return Object.assign(document.createElement(tag), props);
 }
 
+/** Icon button. The title doubles as the name for screen readers. */
+function iconButton(title: string, icon: string) {
+  const b = el("button", { title, ariaLabel: title });
+  b.innerHTML = icon;
+  return b;
+}
+
 /** Thin auto-hiding bar. It is HTML over the canvas, so it never appears in screenshots or recordings. */
 export function createToolbar(deps: ToolbarDeps): Recorder {
   const win = getCurrentWindow();
@@ -26,15 +34,16 @@ export function createToolbar(deps: ToolbarDeps): Recorder {
   const toast = el("div", { id: "toast", hidden: true });
 
   let onTop = true;
-  const pin = el("button", { title: "Immer im Vordergrund", textContent: "📌" });
+  const pin = iconButton("Immer im Vordergrund", icons.pinOn);
   pin.classList.add("on");
   pin.onclick = async () => {
     onTop = !onTop;
     await win.setAlwaysOnTop(onTop);
     pin.classList.toggle("on", onTop);
+    pin.innerHTML = onTop ? icons.pinOn : icons.pin;
   };
 
-  const shot = el("button", { title: "Screenshot", textContent: "📷" });
+  const shot = iconButton("Screenshot", icons.camera);
   shot.onclick = () =>
     deps.canvas.toBlob(async (blob) => {
       if (!blob) return;
@@ -51,7 +60,7 @@ export function createToolbar(deps: ToolbarDeps): Recorder {
     append: (id, chunk) => invoke("recording_append", chunk, { headers: { "x-recording-id": String(id) } }),
     end: (id) => invoke<string>("recording_end", { id }),
   });
-  const rec = el("button", { title: "Aufnahme", textContent: "⏺" });
+  const rec = iconButton("Aufnahme starten", icons.record);
   const recTime = el("span", { className: "rec-time" });
   let timer = 0;
   rec.onclick = async () => {
@@ -59,6 +68,8 @@ export function createToolbar(deps: ToolbarDeps): Recorder {
       const path = await recorder.stop();
       clearInterval(timer);
       rec.classList.remove("rec");
+      rec.innerHTML = icons.record;
+      rec.title = rec.ariaLabel = "Aufnahme starten";
       recTime.textContent = "";
       if (path) showToast(path);
       return;
@@ -66,6 +77,8 @@ export function createToolbar(deps: ToolbarDeps): Recorder {
     const stream = new MediaStream([...deps.canvas.captureStream(60).getVideoTracks(), ...deps.recordAudio.getAudioTracks()]);
     await recorder.start(stream);
     rec.classList.add("rec");
+    rec.innerHTML = icons.stop;
+    rec.title = rec.ariaLabel = "Aufnahme beenden";
     const t0 = Date.now();
     const tick = () => {
       const s = Math.floor((Date.now() - t0) / 1000);

@@ -6,8 +6,9 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 #toolbar { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 4px; padding: 4px 6px;
   background: rgba(20, 20, 20, 0.85); opacity: 0; transition: opacity 0.2s; font: 12px "Segoe UI", sans-serif; color: #eee; }
 #toolbar.visible { opacity: 1; }
-#toolbar button { background: transparent; border: 1px solid transparent; border-radius: 4px; color: #eee; font-size: 14px;
-  padding: 2px 6px; cursor: pointer; opacity: 0.6; }
+#toolbar button { background: transparent; border: 1px solid transparent; border-radius: 4px; color: #eee;
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 24px; padding: 0; cursor: pointer; opacity: 0.6; }
+#toolbar button:focus-visible { outline: 2px solid #22d3ee; opacity: 1; }
 #toolbar button:hover { border-color: #555; opacity: 1; }
 #toolbar button.on { opacity: 1; }
 #toolbar button.rec { opacity: 1; color: #ff4d4d; }

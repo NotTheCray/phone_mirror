@@ -3,6 +3,7 @@ package dev.phonemirror.ui
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.provider.Settings
@@ -13,6 +14,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.phonemirror.Prefs
+import dev.phonemirror.R
 import dev.phonemirror.privacy.PrivacyAccessibilityService
 
 /** Main screen part for the private apps: picker, state and shortcut to the accessibility settings. */
@@ -41,11 +43,15 @@ class PrivateAppsSection(private val activity: Activity) {
         val on = PrivacyAccessibilityService.isEnabled(activity)
         accessibilityButton.visibility = if (on) View.GONE else View.VISIBLE
         status.text = when {
-            on -> "✓ Private Apps werden am PC automatisch schwarz. Verlass dich noch nicht blind darauf."
-            count > 0 -> "⚠ Bedienungshilfe ist aus – private Apps sind am PC gerade NICHT geschützt."
+            on -> "Private Apps werden am PC automatisch schwarz. Verlass dich noch nicht blind darauf."
+            count > 0 -> "Bedienungshilfe ist aus – private Apps sind am PC gerade NICHT geschützt."
             else -> "Für Private Apps einmalig die Bedienungshilfe „Phone Mirror – Private Apps“ einschalten."
         }
-        status.setTextColor(if (!on && count > 0) Color.rgb(255, 170, 80) else Color.rgb(170, 170, 170))
+        val color = if (!on && count > 0) Color.rgb(255, 170, 80) else Color.rgb(170, 170, 170)
+        status.setTextColor(color)
+        status.setCompoundDrawablesRelativeWithIntrinsicBounds(if (on) R.drawable.ic_check else if (count > 0) R.drawable.ic_alert else 0, 0, 0, 0)
+        status.compoundDrawableTintList = ColorStateList.valueOf(color)
+        status.compoundDrawablePadding = dp(8)
     }
 
     private fun openAccessibilitySettings() {

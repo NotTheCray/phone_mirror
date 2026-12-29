@@ -126,3 +126,5 @@ Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING
 ## License
 
 [GPL-3.0](LICENSE). You may use, change and share Phone Mirror. If you pass on a changed version, it has to stay open source too.
+
+The icons in the app are from [Tabler Icons](https://tabler.io/icons) ([MIT](licenses/tabler-icons.txt)).

@@ -46,7 +46,7 @@ class PrivateAppsActivity : Activity() {
             text = "Private Apps"; textSize = 24f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
         })
         root.addView(TextView(this).apply {
-            text = "Ist eine dieser Apps offen, sieht man am PC nur „🔒 Private App“ – kein Bild, kein Ton. " +
+            text = "Ist eine dieser Apps offen, sieht man am PC nur „Private App“ – kein Bild, kein Ton. " +
                 "Diese Funktion ist noch experimentell."
             textSize = 13f; setTextColor(Color.rgb(170, 170, 170)); setPadding(0, dp(6), 0, dp(10))
         })
