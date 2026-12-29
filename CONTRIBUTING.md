@@ -18,7 +18,7 @@ For larger changes, open an issue first, so you do not put work into something t
    ```bash
    cd pc && npm ci && npm run build && npm test
    cd pc/src-tauri && cargo test
-   cd android && ./gradlew testDebugUnitTest
+   cd android && ./gradlew test
    ```
 
 5. Open a pull request against `main`. GitHub runs the same tests again.

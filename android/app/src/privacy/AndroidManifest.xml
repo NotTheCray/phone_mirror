@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- list launchable apps for the private-apps picker (package visibility, Android 11+) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+    <application>
+        <activity
+            android:name=".ui.PrivateAppsActivity"
+            android:exported="false"
+            android:label="Private Apps" />
+        <service
+            android:name=".privacy.PrivacyAccessibilityService"
+            android:exported="false"
+            android:label="@string/privacy_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/privacy_accessibility" />
+        </service>
+    </application>
+</manifest>

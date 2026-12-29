@@ -42,6 +42,7 @@ body:
     id: version
     attributes:
       label: Phone Mirror version
+      description: Please say so if you use the Android version with private apps.
       placeholder: 0.1.0
     validations:
       required: true

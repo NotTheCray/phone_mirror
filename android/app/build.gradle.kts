@@ -13,6 +13,13 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    // Play Protect blocks apps with an accessibility service when they are installed on the phone
+    // itself, so private apps come as a separate build.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("standard") { dimension = "edition"; isDefault = true }
+        create("privacy") { dimension = "edition"; versionNameSuffix = "-private-apps" }
+    }
     buildTypes {
         release { isMinifyEnabled = false }
     }

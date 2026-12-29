@@ -14,7 +14,7 @@ Tap a tile on your phone and the window opens on your PC. No account, no cloud, 
 
 - **Picture and sound** over your local network, H.264 video and uncompressed audio
 - **Finds your PC by itself**, no typing of IP addresses
-- **Private apps**: pick apps that must never show up on the PC. While one is open, the phone sends neither picture nor sound.
+- **Private apps** (experimental, separate version): pick apps that should not show up on the PC. While one is open, the phone sends neither picture nor sound.
 - **Screenshots and recordings** right from the window
 - **Always on top**, and four quality presets from sharp to data saving
 - **Light on your PC**: the app waits in the tray and only opens a window while you mirror
@@ -40,10 +40,12 @@ There is no iPhone version.
 
 ## Download
 
-Get both files from the [latest release](https://github.com/NotTheCray/phone_mirror/releases/latest):
+Get the files for your PC and your phone from the [latest release](https://github.com/NotTheCray/phone_mirror/releases/latest):
 
 - **Windows:** `PhoneMirror-<version>-windows-x64-setup.exe`. The installer is not signed, so Windows SmartScreen warns you. Click *More info*, then *Run anyway*.
-- **Android:** `PhoneMirror-<version>-android.apk`. Android asks you to allow installs from your browser or file manager.
+- **Android:** `PhoneMirror-<version>-android.apk`. Open it on your phone. Android asks you to allow installs from your browser or file manager.
+
+You only need the third file if you want [private apps](#private-apps-experimental).
 
 `SHA256SUMS.txt` lets you check that a download is intact. You would rather not trust ready-made files? Build it yourself.
 
@@ -65,7 +67,7 @@ The installer is in `pc/src-tauri/target/release/bundle/nsis/`.
 
 ```bash
 cd android
-./gradlew installDebug
+./gradlew installStandardDebug   # or installPrivacyDebug for the version with private apps
 ```
 
 ## First start
@@ -77,6 +79,23 @@ cd android
 From then on: tap the tile and confirm. The first time, the PC asks whether it may accept the phone.
 
 The app itself is in German for now. Translations are welcome.
+
+## Private apps (experimental)
+
+There is a second Android version that blacks out apps of your choice on the PC, for example your mail. This is still experimental: do not rely on it for anything that must stay secret.
+
+To notice which app is open, it needs an accessibility service. It only reads the names of open apps and sends them nowhere. Fraud apps like to abuse accessibility services, so Google Play Protect usually blocks this version when you install it on the phone itself. Install it from your PC instead:
+
+1. Turn on USB debugging on the phone and connect it with a cable.
+2. Get [adb](https://developer.android.com/tools/releases/platform-tools) and run:
+
+   ```bash
+   adb install -r PhoneMirror-<version>-android-private-apps.apk
+   ```
+
+3. Open the app, choose your private apps and turn on the accessibility service it asks for.
+
+It replaces the normal version, and you can switch back at any time by installing the normal APK.
 
 ## Good to know
 
@@ -97,7 +116,7 @@ Run the tests:
 ```bash
 cd pc && npm test
 cd pc/src-tauri && cargo test
-cd android && ./gradlew testDebugUnitTest
+cd android && ./gradlew test
 ```
 
 ## Contributing

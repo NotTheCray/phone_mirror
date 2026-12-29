@@ -1,4 +1,4 @@
-# Builds the signed Android APK and the Windows installer into release\.
+# Builds the two signed Android APKs and the Windows installer into release\.
 # Usage: powershell -ExecutionPolicy Bypass -File scripts\release.ps1
 # The first run creates your signing key. keytool and apksigner ask for the password themselves.
 # Keep the key and its password: without them, installed apps cannot be updated any more.
@@ -31,12 +31,16 @@ if (-not (Test-Path $Keystore)) {
 }
 
 Push-Location "$root\android"
-try { & .\gradlew.bat testDebugUnitTest assembleRelease --console=plain -q; Assert-Ok 'Android build' } finally { Pop-Location }
-$apk = "$out\PhoneMirror-$version-android.apk"
-$aligned = "$root\android\app\build\outputs\apk\release\app-release-aligned.apk"
-& "$($tools.FullName)\zipalign.exe" -f -p 4 "$root\android\app\build\outputs\apk\release\app-release-unsigned.apk" $aligned; Assert-Ok 'zipalign'
-& "$($tools.FullName)\apksigner.bat" sign --ks $Keystore --ks-key-alias phone-mirror --v4-signing-enabled false @SignerArgs --out $apk $aligned; Assert-Ok 'apksigner'
-& "$($tools.FullName)\apksigner.bat" verify $apk; Assert-Ok 'APK verification'
+try { & .\gradlew.bat test assembleRelease --console=plain -q; Assert-Ok 'Android build' } finally { Pop-Location }
+$editions = @{ standard = "PhoneMirror-$version-android.apk"; privacy = "PhoneMirror-$version-android-private-apps.apk" }
+foreach ($edition in $editions.Keys) {
+    $dir = "$root\android\app\build\outputs\apk\$edition\release"
+    $apk = Join-Path $out $editions[$edition]
+    $aligned = "$dir\aligned.apk"
+    & "$($tools.FullName)\zipalign.exe" -f -p 4 "$dir\app-$edition-release-unsigned.apk" $aligned; Assert-Ok 'zipalign'
+    & "$($tools.FullName)\apksigner.bat" sign --ks $Keystore --ks-key-alias phone-mirror --v4-signing-enabled false @SignerArgs --out $apk $aligned; Assert-Ok 'apksigner'
+    & "$($tools.FullName)\apksigner.bat" verify $apk; Assert-Ok 'APK verification'
+}
 
 if (-not $SkipWindows) {
     # own target folder, so a running Phone Mirror does not block the build

@@ -19,9 +19,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.AdapterView
 import android.view.View
-import android.content.Intent
 import dev.phonemirror.Prefs
-import dev.phonemirror.privacy.PrivacyAccessibilityService
 import dev.phonemirror.net.PcFinder
 import dev.phonemirror.net.PcInfo
 import kotlinx.coroutines.CoroutineScope
@@ -39,9 +37,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var pcGroup: RadioGroup
     private lateinit var startButton: Button
-    private lateinit var privateAppsButton: Button
-    private lateinit var accessibilityButton: Button
-    private lateinit var privacyStatus: TextView
+    private lateinit var privateApps: PrivateAppsSection
     private var pcs: List<PcInfo> = emptyList()
     private var watchJob: Job? = null
 
@@ -63,28 +59,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        renderPrivacy()
-    }
-
-    private fun renderPrivacy() {
-        val count = prefs.privateApps.size
-        privateAppsButton.text = if (count == 0) "Private Apps auswählen" else "Private Apps ($count)"
-        val on = PrivacyAccessibilityService.isEnabled(this)
-        accessibilityButton.visibility = if (on) View.GONE else View.VISIBLE
-        privacyStatus.text = when {
-            on -> "✓ Private Apps werden am PC automatisch schwarz."
-            count > 0 -> "⚠ Bedienungshilfe ist aus – private Apps sind am PC gerade NICHT geschützt."
-            else -> "Für Private Apps einmalig die Bedienungshilfe „Phone Mirror – Private Apps“ einschalten."
-        }
-        privacyStatus.setTextColor(if (!on && count > 0) Color.rgb(255, 170, 80) else Color.rgb(170, 170, 170))
-    }
-
-    private fun openAccessibilitySettings() {
-        val component = android.content.ComponentName(this, PrivacyAccessibilityService::class.java)
-        val direct = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
-            .putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
-        runCatching { startActivity(direct) }
-            .onFailure { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        privateApps.refresh()
     }
 
     override fun onStart() {
@@ -152,18 +127,7 @@ class MainActivity : Activity() {
         }
         root.addView(spinner)
 
-        root.addView(label("Privatsphäre", 13f, true))
-        privateAppsButton = Button(this).apply {
-            setOnClickListener { startActivity(Intent(this@MainActivity, PrivateAppsActivity::class.java)) }
-        }
-        root.addView(privateAppsButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        privacyStatus = label("", 13f)
-        root.addView(privacyStatus)
-        accessibilityButton = Button(this).apply {
-            text = "Bedienungshilfe einschalten"
-            setOnClickListener { openAccessibilitySettings() }
-        }
-        root.addView(accessibilityButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        privateApps = PrivateAppsSection(this).also { it.addTo(root) }
 
         root.addView(label(HINT, 12f).apply { setTextColor(Color.rgb(160, 160, 160)); gravity = Gravity.START })
         return ScrollView(this).apply { addView(root); setBackgroundColor(Color.rgb(18, 18, 18)) }
