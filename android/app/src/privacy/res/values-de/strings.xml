@@ -1,0 +1,14 @@
+<resources>
+    <string name="privacy_service_label">Phone Mirror – Private Apps</string>
+    <string name="privacy_service_description">Erkennt, welche App gerade geöffnet ist, damit Phone Mirror deine privaten Apps am PC schwarz zeigt. Es wird nur der Name der geöffneten App gelesen, kein Bildschirminhalt, und nichts davon verlässt das Handy.</string>
+    <string name="private_apps">Private Apps</string>
+    <string name="private_apps_title">Private Apps (experimentell)</string>
+    <string name="private_apps_choose">Private Apps auswählen</string>
+    <string name="private_apps_count">Private Apps (%1$d)</string>
+    <string name="private_apps_on">Private Apps werden am PC automatisch schwarz. Verlass dich noch nicht blind darauf.</string>
+    <string name="private_apps_off">Bedienungshilfe ist aus. Private Apps sind am PC gerade NICHT geschützt.</string>
+    <string name="private_apps_setup">Für Private Apps einmalig die Bedienungshilfe „Phone Mirror – Private Apps“ einschalten.</string>
+    <string name="private_apps_enable">Bedienungshilfe einschalten</string>
+    <string name="private_apps_explain">Ist eine dieser Apps offen, sieht man am PC nur „Private App“: kein Bild, kein Ton. Diese Funktion ist noch experimentell.</string>
+    <string name="search">Suchen …</string>
+</resources>

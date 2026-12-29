@@ -17,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import dev.phonemirror.Prefs
+import dev.phonemirror.R
 import dev.phonemirror.privacy.Privacy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,15 +44,14 @@ class PrivateAppsActivity : Activity() {
             setBackgroundColor(Color.rgb(18, 18, 18))
         }
         root.addView(TextView(this).apply {
-            text = "Private Apps"; textSize = 24f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            setText(R.string.private_apps); textSize = 24f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
         })
         root.addView(TextView(this).apply {
-            text = "Ist eine dieser Apps offen, sieht man am PC nur „Private App“ – kein Bild, kein Ton. " +
-                "Diese Funktion ist noch experimentell."
+            setText(R.string.private_apps_explain)
             textSize = 13f; setTextColor(Color.rgb(170, 170, 170)); setPadding(0, dp(6), 0, dp(10))
         })
         val search = EditText(this).apply {
-            hint = "Suchen …"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); isSingleLine = true
+            setHint(R.string.search); setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); isSingleLine = true
         }
         root.addView(search, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

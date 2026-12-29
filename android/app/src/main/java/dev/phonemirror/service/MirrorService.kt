@@ -25,6 +25,7 @@ import dev.phonemirror.net.StreamClient
 import dev.phonemirror.protocol.Framing
 import dev.phonemirror.protocol.Hello
 import dev.phonemirror.session.MirrorSession
+import dev.phonemirror.R
 import dev.phonemirror.privacy.Privacy
 import dev.phonemirror.session.Preset
 import dev.phonemirror.session.SessionState
@@ -66,7 +67,7 @@ class MirrorService : Service() {
         )
         val mpm = getSystemService(MediaProjectionManager::class.java)
         val proj = runCatching { mpm.getMediaProjection(resultCode, data) }.getOrNull()
-            ?: run { Controller.state.value = SessionUi.Failed("Aufnahme nicht erlaubt."); stopSession(keepUiState = true); return START_NOT_STICKY }
+            ?: run { Controller.state.value = SessionUi.Failed(R.string.error_capture_denied); stopSession(keepUiState = true); return START_NOT_STICKY }
         projection = proj
         proj.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { stopSession() }
@@ -85,7 +86,7 @@ class MirrorService : Service() {
 
     private fun connectAndRun(proj: MediaProjection, pc: PcInfo) = scope.launch(
         kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
-            Controller.state.value = SessionUi.Failed("Fehler: ${e.message}")
+            Controller.state.value = SessionUi.Failed(R.string.error_generic, e.message)
             stopSession(keepUiState = true)
         },
     ) {
@@ -96,7 +97,7 @@ class MirrorService : Service() {
         val ack = try {
             c.connect(pc, Hello(Framing.PROTOCOL_VERSION, prefs.deviceId, Controller.deviceName()))
         } catch (e: Exception) {
-            Controller.state.value = SessionUi.Failed("Verbindung fehlgeschlagen: ${e.message}")
+            Controller.state.value = SessionUi.Failed(R.string.error_connect, e.message)
             stopSession(keepUiState = true); return@launch
         }
         if (!ack.accepted) {
@@ -137,8 +138,8 @@ class MirrorService : Service() {
         Controller.state.value = SessionUi.Running(pc.name)
         val end = s.state.first { it == SessionState.Stopped || it == SessionState.Lost || it == SessionState.Failed }
         when (end) {
-            SessionState.Lost -> Controller.state.value = SessionUi.Failed("Verbindung verloren.")
-            SessionState.Failed -> Controller.state.value = SessionUi.Failed("Bildschirmaufnahme fehlgeschlagen.")
+            SessionState.Lost -> Controller.state.value = SessionUi.Failed(R.string.error_lost)
+            SessionState.Failed -> Controller.state.value = SessionUi.Failed(R.string.error_capture_failed)
             else -> {}
         }
         stopSession(keepUiState = end != SessionState.Stopped)
@@ -175,17 +176,17 @@ class MirrorService : Service() {
 
     private fun startInForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Spiegeln", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.notification_channel), NotificationManager.IMPORTANCE_LOW))
         val stop = PendingIntent.getService(
             this, 1, Intent(this, MirrorService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
         val n = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(dev.phonemirror.R.drawable.ic_stat_mirror)
-            .setContentTitle("Phone Mirror spiegelt")
-            .setContentText("Bildschirm und Ton werden an den PC gesendet.")
+            .setSmallIcon(R.drawable.ic_stat_mirror)
+            .setContentTitle(getString(R.string.notification_title))
+            .setContentText(getString(R.string.notification_text))
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stopp", stop).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.notification_stop), stop).build())
             .build()
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)

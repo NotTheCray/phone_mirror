@@ -33,6 +33,15 @@ Keep a pull request to one topic. Commit messages start with a type, for example
 node pc/tools/fakephone.mjs 30000
 ```
 
+## Translations
+
+English is the fallback for every other language. To add one, for example French (`fr`):
+
+- **Phone:** copy `strings.xml` from `android/app/src/main/res/values` and `android/app/src/privacy/res/values` to `values-fr` next to it and translate it.
+- **PC windows:** add the texts in `pc/src/i18n.ts`.
+- **Tray menu:** add the texts and the Windows language id in `pc/src-tauri/src/i18n.rs`.
+- **Installer:** add the language to `languages` in `pc/src-tauri/tauri.conf.json`.
+
 ## The network protocol
 
 Both apps have to speak the same protocol. If you change it, change `protocol/PROTOCOL.md`, the PC app and the Android app in the same pull request.

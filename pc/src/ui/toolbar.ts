@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { loadTexts } from "../i18n";
 import { icons } from "./icons";
 import { Recorder } from "./recorder";
 
@@ -9,12 +10,7 @@ export interface ToolbarDeps {
   sendControl: (c: Record<string, unknown>) => Promise<boolean>;
 }
 
-const PRESETS: [string, string][] = [
-  ["sharp", "Scharf"],
-  ["smooth", "Flüssig"],
-  ["fast", "Schnell"],
-  ["saver", "Sparsam"],
-];
+const PRESETS = ["sharp", "smooth", "fast", "saver"] as const;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}): HTMLElementTagNameMap[K] {
   return Object.assign(document.createElement(tag), props);
@@ -29,12 +25,13 @@ function iconButton(title: string, icon: string) {
 
 /** Thin auto-hiding bar. It is HTML over the canvas, so it never appears in screenshots or recordings. */
 export function createToolbar(deps: ToolbarDeps): Recorder {
+  const t = loadTexts();
   const win = getCurrentWindow();
   const bar = el("div", { id: "toolbar" });
   const toast = el("div", { id: "toast", hidden: true });
 
   let onTop = true;
-  const pin = iconButton("Immer im Vordergrund", icons.pinOn);
+  const pin = iconButton(t.alwaysOnTop, icons.pinOn);
   pin.classList.add("on");
   pin.onclick = async () => {
     onTop = !onTop;
@@ -43,7 +40,7 @@ export function createToolbar(deps: ToolbarDeps): Recorder {
     pin.innerHTML = onTop ? icons.pinOn : icons.pin;
   };
 
-  const shot = iconButton("Screenshot", icons.camera);
+  const shot = iconButton(t.screenshot, icons.camera);
   shot.onclick = () =>
     deps.canvas.toBlob(async (blob) => {
       if (!blob) return;
@@ -60,7 +57,7 @@ export function createToolbar(deps: ToolbarDeps): Recorder {
     append: (id, chunk) => invoke("recording_append", chunk, { headers: { "x-recording-id": String(id) } }),
     end: (id) => invoke<string>("recording_end", { id }),
   });
-  const rec = iconButton("Aufnahme starten", icons.record);
+  const rec = iconButton(t.startRecording, icons.record);
   const recTime = el("span", { className: "rec-time" });
   let timer = 0;
   rec.onclick = async () => {
@@ -69,7 +66,7 @@ export function createToolbar(deps: ToolbarDeps): Recorder {
       clearInterval(timer);
       rec.classList.remove("rec");
       rec.innerHTML = icons.record;
-      rec.title = rec.ariaLabel = "Aufnahme starten";
+      rec.title = rec.ariaLabel = t.startRecording;
       recTime.textContent = "";
       if (path) showToast(path);
       return;
@@ -78,7 +75,7 @@ export function createToolbar(deps: ToolbarDeps): Recorder {
     await recorder.start(stream);
     rec.classList.add("rec");
     rec.innerHTML = icons.stop;
-    rec.title = rec.ariaLabel = "Aufnahme beenden";
+    rec.title = rec.ariaLabel = t.stopRecording;
     const t0 = Date.now();
     const tick = () => {
       const s = Math.floor((Date.now() - t0) / 1000);
@@ -88,16 +85,16 @@ export function createToolbar(deps: ToolbarDeps): Recorder {
     timer = window.setInterval(tick, 1000);
   };
 
-  const quality = el("select", { title: "Qualität" });
-  for (const [key, label] of PRESETS) quality.append(el("option", { value: key, textContent: label }));
+  const quality = el("select", { title: t.quality });
+  for (const key of PRESETS) quality.append(el("option", { value: key, textContent: t[key] }));
   quality.value = localStorage.getItem("preset") ?? "fast";
   quality.onchange = () => {
     localStorage.setItem("preset", quality.value);
     void deps.sendControl({ cmd: "setQuality", preset: quality.value });
   };
 
-  const sound = el("select", { title: "Ton" });
-  sound.append(el("option", { value: "both", textContent: "Ton: PC + Handy" }), el("option", { value: "pc_only", textContent: "Ton: nur PC" }));
+  const sound = el("select", { title: t.sound });
+  sound.append(el("option", { value: "both", textContent: t.soundBoth }), el("option", { value: "pc_only", textContent: t.soundPcOnly }));
   sound.value = localStorage.getItem("audioMode") ?? "both";
   sound.onchange = () => {
     localStorage.setItem("audioMode", sound.value);
@@ -108,7 +105,7 @@ export function createToolbar(deps: ToolbarDeps): Recorder {
   document.body.append(bar, toast);
 
   function showToast(path: string) {
-    toast.textContent = "Gespeichert – Klicken zum Öffnen";
+    toast.textContent = t.saved;
     toast.hidden = false;
     toast.onclick = () => invoke("reveal", { path });
     window.setTimeout(() => (toast.hidden = true), 4000);

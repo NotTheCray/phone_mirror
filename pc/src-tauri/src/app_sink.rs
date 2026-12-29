@@ -131,7 +131,7 @@ impl SessionSink for AppSink {
         let (tx, rx) = oneshot::channel();
         *self.pairing.lock().unwrap() = Some((name.to_string(), tx));
         let built = WebviewWindowBuilder::new(&self.app, PAIRING_LABEL, WebviewUrl::App("pairing.html".into()))
-            .title("Phone Mirror – Neues Handy")
+            .title(crate::i18n::texts().new_phone)
             .inner_size(380.0, 170.0)
             .resizable(false)
             .always_on_top(true)

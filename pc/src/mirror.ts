@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow, LogicalPosition, LogicalSize } from "@tauri-apps/api/window";
+import { loadTexts } from "./i18n";
 import { fitOnFormat } from "./ui/fit";
 import { PrivacyScreen, paintCover } from "./ui/privacy";
 import { parseFrame, parseJson, T } from "./frame";
@@ -9,6 +10,8 @@ import { createToolbar } from "./ui/toolbar";
 import { listen } from "@tauri-apps/api/event";
 
 const canvas = document.getElementById("screen") as HTMLCanvasElement;
+const paused = document.getElementById("paused")!;
+paused.textContent = loadTexts().paused;
 const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true })!;
 const privacy = new PrivacyScreen(() => paintCover(canvas));
 const win = getCurrentWindow();
@@ -62,7 +65,7 @@ channel.onmessage = (buf) => {
     audio.push(pcm, f.ptsUs);
   } else if (f.type === T.CONTROL) {
     const c = parseJson<{ cmd: string; visible?: boolean; on?: boolean }>(f.payload);
-    if (c.cmd === "visibility") document.getElementById("paused")!.hidden = c.visible !== false;
+    if (c.cmd === "visibility") paused.hidden = c.visible !== false;
     else if (c.cmd === "privacy") privacy.set(c.on === true);
   }
 };

@@ -30,7 +30,7 @@ class MirrorTileService : TileService() {
         val active = s is SessionUi.Running || s is SessionUi.Connecting
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = "Phone Mirror"
-        if (Build.VERSION.SDK_INT >= 29) tile.subtitle = if (active) s.text else null
+        if (Build.VERSION.SDK_INT >= 29) tile.subtitle = if (active) s.text(this) else null
         tile.updateTile()
     }
 

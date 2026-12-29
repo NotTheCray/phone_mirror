@@ -11,7 +11,7 @@
         <activity
             android:name=".ui.PrivateAppsActivity"
             android:exported="false"
-            android:label="Private Apps" />
+            android:label="@string/private_apps" />
         <service
             android:name=".privacy.PrivacyAccessibilityService"
             android:exported="false"

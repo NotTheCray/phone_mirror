@@ -1,0 +1,32 @@
+<resources>
+    <string name="state_idle">Bereit.</string>
+    <string name="state_connecting">Verbinde …</string>
+    <string name="state_running">Spiegelt an %1$s</string>
+    <string name="error_busy">Der PC spiegelt gerade schon ein anderes Handy.</string>
+    <string name="error_denied">Der PC hat die Verbindung abgelehnt.</string>
+    <string name="error_version">PC-Programm und App passen nicht zusammen. Bitte beide aktualisieren.</string>
+    <string name="error_capture_denied">Aufnahme nicht erlaubt.</string>
+    <string name="error_generic">Fehler: %1$s</string>
+    <string name="error_connect">Verbindung fehlgeschlagen: %1$s</string>
+    <string name="error_lost">Verbindung verloren.</string>
+    <string name="error_capture_failed">Bildschirmaufnahme fehlgeschlagen.</string>
+    <string name="error_no_pc">Kein PC gefunden. Bitte in der App auswählen.</string>
+    <string name="error_no_pc_selected">Kein PC gefunden oder ausgewählt.</string>
+    <string name="searching">Suche PC im WLAN …</string>
+    <string name="searching_hint">Suche PC im WLAN … (läuft Phone Mirror auf dem PC?)</string>
+    <string name="pc">PC</string>
+    <string name="start">Spiegeln starten</string>
+    <string name="stop">Spiegeln stoppen</string>
+    <string name="sound">Ton</string>
+    <string name="sound_pc_only">Ton nur am PC (Handy stumm)</string>
+    <string name="quality">Qualität</string>
+    <string name="quality_sharp">Scharf</string>
+    <string name="quality_smooth">Flüssig</string>
+    <string name="quality_fast">Schnell</string>
+    <string name="quality_saver">Sparsam</string>
+    <string name="hint">Hinweise: Apps mit Kopierschutz (z. B. Banking, Netflix) erscheinen schwarz. Manche Apps erlauben keine Tonaufnahme und bleiben stumm. Anrufe, Klingelton und die meisten Benachrichtigungstöne werden nie übertragen. Tipp: Beim Start „Eine App teilen“ wählen, dann sieht niemand deine Benachrichtigungen.</string>
+    <string name="notification_channel">Spiegeln</string>
+    <string name="notification_title">Phone Mirror spiegelt</string>
+    <string name="notification_text">Bildschirm und Ton werden an den PC gesendet.</string>
+    <string name="notification_stop">Stopp</string>
+</resources>

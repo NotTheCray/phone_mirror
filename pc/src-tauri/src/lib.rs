@@ -6,6 +6,7 @@ pub mod server;
 pub mod app_sink;
 pub mod stream;
 pub mod files;
+pub mod i18n;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
@@ -139,11 +140,12 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle();
             start_network(handle)?;
-            let status = MenuItem::with_id(handle, "status", "Phone Mirror – bereit", false, None::<&str>)?;
+            let t = i18n::texts();
+            let status = MenuItem::with_id(handle, "status", t.ready, false, None::<&str>)?;
             let autostart_on = handle.autolaunch().is_enabled().unwrap_or(false);
-            let autostart = CheckMenuItem::with_id(handle, "autostart", "Mit Windows starten", true, autostart_on, None::<&str>)?;
-            let folder = MenuItem::with_id(handle, "folder", "Ordner öffnen", true, None::<&str>)?;
-            let quit = MenuItem::with_id(handle, "quit", "Beenden", true, None::<&str>)?;
+            let autostart = CheckMenuItem::with_id(handle, "autostart", t.autostart, true, autostart_on, None::<&str>)?;
+            let folder = MenuItem::with_id(handle, "folder", t.open_folder, true, None::<&str>)?;
+            let quit = MenuItem::with_id(handle, "quit", t.quit, true, None::<&str>)?;
             let sep = PredefinedMenuItem::separator(handle)?;
             let menu = Menu::with_items(handle, &[&status, &sep, &autostart, &folder, &sep, &quit])?;
             let autostart_item = autostart.clone();

@@ -7,6 +7,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.widget.Toast
 import dev.phonemirror.Prefs
+import dev.phonemirror.R
 import dev.phonemirror.net.PcFinder
 import dev.phonemirror.net.PcInfo
 import dev.phonemirror.service.MirrorService
@@ -47,7 +48,7 @@ class ConsentActivity : Activity() {
         } ?: finder.pcs.value.singleOrNull()
         finder.stop()
         if (found == null) {
-            Toast.makeText(this@ConsentActivity, "Kein PC gefunden – bitte in der App auswählen.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this@ConsentActivity, R.string.error_no_pc, Toast.LENGTH_LONG).show()
             startActivity(Intent(this@ConsentActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()
         } else {

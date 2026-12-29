@@ -1,17 +1,20 @@
 package dev.phonemirror.ui
 
 import android.content.Context
+import dev.phonemirror.R
 import dev.phonemirror.net.PcInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 
-sealed class SessionUi(val text: String) {
-    object Idle : SessionUi("Bereit.")
-    object Connecting : SessionUi("Verbinde …")
-    class Running(pcName: String) : SessionUi("Spiegelt an $pcName")
-    class Failed(msg: String) : SessionUi(msg)
+sealed class SessionUi(private val textId: Int, private vararg val args: Any?) {
+    fun text(ctx: Context): String = ctx.getString(textId, *args)
+
+    object Idle : SessionUi(R.string.state_idle)
+    object Connecting : SessionUi(R.string.state_connecting)
+    class Running(pcName: String) : SessionUi(R.string.state_running, pcName)
+    class Failed(textId: Int, vararg args: Any?) : SessionUi(textId, *args)
 }
 
 /** App-wide session entry point used by the activity and the Quick Settings tile. */
@@ -37,10 +40,9 @@ object Controller {
     fun setQuality(ctx: Context, key: String) { dev.phonemirror.Prefs(ctx).preset = key; preset.value = key }
 
     fun refusal(reason: String?) = when (reason) {
-        "busy" -> "Der PC spiegelt gerade schon ein anderes Handy."
-        "denied" -> "Der PC hat die Verbindung abgelehnt."
-        "version" -> "PC-Programm und App passen nicht zusammen – bitte beide aktualisieren."
-        else -> "Der PC hat die Verbindung abgelehnt."
+        "busy" -> R.string.error_busy
+        "version" -> R.string.error_version
+        else -> R.string.error_denied
     }
 
     fun deviceName(): String =

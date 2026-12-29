@@ -20,6 +20,7 @@ import android.widget.TextView
 import android.widget.AdapterView
 import android.view.View
 import dev.phonemirror.Prefs
+import dev.phonemirror.R
 import dev.phonemirror.net.PcFinder
 import dev.phonemirror.net.PcInfo
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +30,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** Start/stop, PC picker, audio mode, quality, hints. All user-facing text is German. */
+/** Start/stop, PC picker, audio mode, quality, hints. */
 class MainActivity : Activity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var prefs: Prefs
@@ -42,7 +43,7 @@ class MainActivity : Activity() {
     private var watchJob: Job? = null
 
     val presetKeys = listOf("sharp", "smooth", "fast", "saver")
-    val presetLabels = listOf("Scharf", "Flüssig", "Schnell", "Sparsam")
+    private val presetLabels = listOf(R.string.quality_sharp, R.string.quality_smooth, R.string.quality_fast, R.string.quality_saver)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,32 +93,32 @@ class MainActivity : Activity() {
             if (bold) typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(10), 0, dp(4))
         }
-        root.addView(label("Phone Mirror", 24f, true))
-        status = label("Suche PC im WLAN …", 15f)
+        root.addView(label(getString(R.string.app_name), 24f, true))
+        status = label(getString(R.string.searching), 15f)
         root.addView(status)
 
-        root.addView(label("PC", 13f, true))
+        root.addView(label(getString(R.string.pc), 13f, true))
         pcGroup = RadioGroup(this)
         root.addView(pcGroup)
 
         startButton = Button(this).apply {
-            text = "Spiegeln starten"
+            text = getString(R.string.start)
             setOnClickListener { onStartStop() }
         }
         root.addView(startButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) })
 
-        root.addView(label("Ton", 13f, true))
+        root.addView(label(getString(R.string.sound), 13f, true))
         val audioSwitch = Switch(this).apply {
-            text = "Ton nur am PC (Handy stumm)"
+            text = getString(R.string.sound_pc_only)
             setTextColor(Color.rgb(235, 235, 235))
             isChecked = prefs.audioMode == "pc_only"
             setOnCheckedChangeListener { _, on -> Controller.setAudioMode(this@MainActivity, if (on) "pc_only" else "both") }
         }
         root.addView(audioSwitch)
 
-        root.addView(label("Qualität", 13f, true))
+        root.addView(label(getString(R.string.quality), 13f, true))
         val spinner = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, presetLabels)
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, presetLabels.map(::getString))
             setSelection(presetKeys.indexOf(prefs.preset).coerceAtLeast(0))
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) =
@@ -129,7 +130,7 @@ class MainActivity : Activity() {
 
         privateApps = PrivateAppsSection(this).also { it.addTo(root) }
 
-        root.addView(label(HINT, 12f).apply { setTextColor(Color.rgb(160, 160, 160)); gravity = Gravity.START })
+        root.addView(label(getString(R.string.hint), 12f).apply { setTextColor(Color.rgb(160, 160, 160)); gravity = Gravity.START })
         return ScrollView(this).apply { addView(root); setBackgroundColor(Color.rgb(18, 18, 18)) }
     }
 
@@ -145,7 +146,7 @@ class MainActivity : Activity() {
         val idx = list.indexOfFirst { it.id == prefs.lastPcId }.takeIf { it >= 0 } ?: if (list.size == 1) 0 else -1
         if (idx >= 0) pcGroup.check(idx + 1)
         if (Controller.state.value is SessionUi.Idle) {
-            status.text = if (list.isEmpty()) "Suche PC im WLAN … (läuft Phone Mirror auf dem PC?)" else "Bereit."
+            status.setText(if (list.isEmpty()) R.string.searching_hint else R.string.state_idle)
         }
     }
 
@@ -155,20 +156,13 @@ class MainActivity : Activity() {
         if (Controller.state.value is SessionUi.Running || Controller.state.value is SessionUi.Connecting) {
             Controller.stop(this); return
         }
-        val pc = selectedPc() ?: run { status.text = "Kein PC gefunden oder ausgewählt."; return }
+        val pc = selectedPc() ?: run { status.setText(R.string.error_no_pc_selected); return }
         prefs.lastPcId = pc.id
         Controller.start(this, pc)
     }
 
     private fun render(s: SessionUi) {
-        status.text = s.text
-        startButton.text = if (s is SessionUi.Running || s is SessionUi.Connecting) "Spiegeln stoppen" else "Spiegeln starten"
-    }
-
-    companion object {
-        const val HINT = "Hinweise: Apps mit Kopierschutz (z. B. Banking, Netflix) erscheinen schwarz. " +
-            "Manche Apps erlauben keine Tonaufnahme und bleiben stumm. Anrufe, Klingelton und die meisten " +
-            "Benachrichtigungstöne werden nie übertragen. Tipp: Beim Start „Eine App teilen“ wählen, dann sieht " +
-            "niemand deine Benachrichtigungen."
+        status.text = s.text(this)
+        startButton.setText(if (s is SessionUi.Running || s is SessionUi.Connecting) R.string.stop else R.string.start)
     }
 }

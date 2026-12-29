@@ -13,6 +13,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    // lets people pick the app language in the Android settings (values = English, values-de = German)
+    androidResources { generateLocaleConfig = true }
     // Play Protect blocks apps with an accessibility service when they are installed on the phone
     // itself, so private apps come as a separate build.
     flavorDimensions += "edition"

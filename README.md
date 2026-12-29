@@ -78,7 +78,7 @@ cd android
 
 From then on: tap the tile and confirm. The first time, the PC asks whether it may accept the phone.
 
-The app itself is in German for now. Translations are welcome.
+The app follows the language of your phone and PC. It speaks English and German. [CONTRIBUTING.md](CONTRIBUTING.md#translations) shows how to add another language.
 
 ## Private apps (experimental)
 

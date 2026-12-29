@@ -20,13 +20,13 @@ import dev.phonemirror.privacy.PrivacyAccessibilityService
 /** Main screen part for the private apps: picker, state and shortcut to the accessibility settings. */
 class PrivateAppsSection(private val activity: Activity) {
     private val prefs = Prefs(activity)
-    private val title = text("Private Apps (experimentell)").apply { typeface = Typeface.DEFAULT_BOLD }
+    private val title = text(activity.getString(R.string.private_apps_title)).apply { typeface = Typeface.DEFAULT_BOLD }
     private val pickButton = Button(activity).apply {
         setOnClickListener { activity.startActivity(Intent(activity, PrivateAppsActivity::class.java)) }
     }
     private val status = text("")
     private val accessibilityButton = Button(activity).apply {
-        text = "Bedienungshilfe einschalten"
+        setText(R.string.private_apps_enable)
         setOnClickListener { openAccessibilitySettings() }
     }
 
@@ -39,14 +39,16 @@ class PrivateAppsSection(private val activity: Activity) {
 
     fun refresh() {
         val count = prefs.privateApps.size
-        pickButton.text = if (count == 0) "Private Apps auswählen" else "Private Apps ($count)"
+        pickButton.text = if (count == 0) activity.getString(R.string.private_apps_choose) else activity.getString(R.string.private_apps_count, count)
         val on = PrivacyAccessibilityService.isEnabled(activity)
         accessibilityButton.visibility = if (on) View.GONE else View.VISIBLE
-        status.text = when {
-            on -> "Private Apps werden am PC automatisch schwarz. Verlass dich noch nicht blind darauf."
-            count > 0 -> "Bedienungshilfe ist aus – private Apps sind am PC gerade NICHT geschützt."
-            else -> "Für Private Apps einmalig die Bedienungshilfe „Phone Mirror – Private Apps“ einschalten."
-        }
+        status.setText(
+            when {
+                on -> R.string.private_apps_on
+                count > 0 -> R.string.private_apps_off
+                else -> R.string.private_apps_setup
+            },
+        )
         val color = if (!on && count > 0) Color.rgb(255, 170, 80) else Color.rgb(170, 170, 170)
         status.setTextColor(color)
         status.setCompoundDrawablesRelativeWithIntrinsicBounds(if (on) R.drawable.ic_check else if (count > 0) R.drawable.ic_alert else 0, 0, 0, 0)
