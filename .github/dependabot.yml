@@ -1,0 +1,19 @@
+# One pull request per area and month. Security fixes come right away.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /pc
+    schedule: { interval: monthly }
+    groups: { pc-web: { patterns: ["*"] } }
+  - package-ecosystem: cargo
+    directory: /pc/src-tauri
+    schedule: { interval: monthly }
+    groups: { pc-rust: { patterns: ["*"] } }
+  - package-ecosystem: gradle
+    directory: /android
+    schedule: { interval: monthly }
+    groups: { android: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
