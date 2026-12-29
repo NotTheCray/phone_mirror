@@ -49,6 +49,7 @@ if (-not $SkipWindows) {
     try { & npm.cmd ci; Assert-Ok 'npm ci'; & npm.cmd run tauri build; Assert-Ok 'Windows build' } finally { Pop-Location }
     Copy-Item "$env:CARGO_TARGET_DIR\release\bundle\nsis\Phone Mirror_${version}_x64-setup.exe" "$out\PhoneMirror-$version-windows-x64-setup.exe" -Force
 }
-Get-ChildItem $out -File | Where-Object { $_.Name -like "PhoneMirror-$version-*" } | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" } | Set-Content "$out\SHA256SUMS.txt" -Encoding ascii
+$sums = Get-ChildItem $out -File | Where-Object { $_.Name -like "PhoneMirror-$version-*" } | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" }
+[IO.File]::WriteAllText("$out\SHA256SUMS.txt", ($sums -join "`n") + "`n")  # LF, so sha256sum -c works everywhere
 Write-Host "Done: $out"
 Get-ChildItem $out -File | Select-Object Name, Length | Format-Table
