@@ -10,6 +10,14 @@
 
 Tap a tile on your phone and the window opens on your PC. No account, no cloud, no ads. The stream goes straight from your phone to your PC.
 
+<div align="center">
+
+<img src="docs/phone-app.png" alt="The phone app twice: the normal version with start button, sound and quality, and the version with private apps" width="620" />
+
+*The phone app: the normal version and the one with private apps*
+
+</div>
+
 ## Features
 
 - **Picture and sound** over your local network, H.264 video and uncompressed audio
