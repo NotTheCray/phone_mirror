@@ -49,7 +49,7 @@ Get both files from the [latest release](https://github.com/NotTheCray/phone_mir
 
 ## Build it yourself
 
-You need [Rust](https://rustup.rs), Node.js 20 or newer, the Android SDK and JDK 17 or newer (`JAVA_HOME`).
+You need [Rust](https://rustup.rs), Node.js 20.19 or newer, the Android SDK and JDK 17 or newer (`JAVA_HOME`).
 
 **PC**
 
@@ -95,10 +95,14 @@ The app itself is in German for now. Translations are welcome.
 Run the tests:
 
 ```bash
-cd pc && npx vitest run
+cd pc && npm test
 cd pc/src-tauri && cargo test
 cd android && ./gradlew testDebugUnitTest
 ```
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how it works.
 
 ## License
 
